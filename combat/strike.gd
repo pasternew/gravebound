@@ -9,6 +9,13 @@ var critical := false
 var heavy := false
 var pierce := 0.0
 var element := &"physical"
+var weapon_kind := -1
+var status: StringName
+var duration := 2.0
+var vamp := 0.0
+var ability := false
+var minion := false
+var secondary := false
 var targets := 1
 var splash := 0.0
 var sunder := 0.0

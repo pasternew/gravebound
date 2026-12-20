@@ -41,6 +41,7 @@ func _allocate() -> Node2D:
 
 func attach(actor: CharacterBody2D, friendly: bool) -> Area2D:
 	var box := Hurtbox.new()
+	box.field = self
 	box.configure(actor,PLAYER if friendly else HOSTILE,8 if friendly else 12,0 if friendly else 4)
 	box.resolved.connect(_impact.bind(actor))
 	if not friendly:
@@ -58,7 +59,10 @@ func explode(packet, at: Vector2) -> void:
 	var blast := Strike.new(packet.source,packet.direction,packet.damage*0.65,95)
 	blast.struck = packet.struck.duplicate()
 	blast.targets = 12
-	blast.element = &"arcane"
+	blast.element = packet.element
+	blast.weapon_kind = packet.weapon_kind
+	blast.ability = packet.ability
+	blast.secondary = true
 	blast.pierce = 1.0
 	blast.radial = true
 	blast.center = at
@@ -68,6 +72,9 @@ func explode(packet, at: Vector2) -> void:
 
 func _impact(hit, result: StringName, amount: float, target: Node2D) -> void:
 	var point := target.global_position
+	if result in [&"dodge",&"absorb"]:
+		effects.number(point,"Уход" if result==&"dodge" else "Щит",MINT)
+		return
 	if result in [&"block",&"parry"]:
 		var perfect := result == &"parry"
 		sound.play(result)
@@ -79,6 +86,8 @@ func _impact(hit, result: StringName, amount: float, target: Node2D) -> void:
 				hit.source.stun(1.45)
 		return
 	var color := Color("ff5f69") if target==hero else (MINT if hit.element==&"arcane" else Color("fff3d4"))
+	if hit.element in Hurtbox.TINT:
+		color = Color(Hurtbox.TINT[hit.element])
 	if hit.critical:
 		color = GOLD
 	effects.number(point,str(int(amount))+("!" if hit.critical else ""),color,hit.critical)

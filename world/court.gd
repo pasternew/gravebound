@@ -131,6 +131,7 @@ func travel(to_haven: bool, expedition := false) -> void:
 	player.combat.reset()
 	player.velocity = Vector2.ZERO
 	player.hurtbox.impulse = Vector2.ZERO
+	player.hurtbox.conditions.clear()
 	player.roll_time = 0
 	player.roll_delay = 0
 	player.roll_buffer = 0

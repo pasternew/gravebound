@@ -11,8 +11,10 @@ func sweep(hit, mask: int, origin: Vector2, reach: float, half_angle: float) -> 
 	query.collide_with_areas = true
 	query.collide_with_bodies = false
 	var space := get_world_2d().direct_space_state
-	for contact in space.intersect_shape(query,64):
+	for contact in space.intersect_shape(query,512):
 		var target: Area2D = contact.collider
+		if hit.struck.has(target) or not target.collision_layer & mask:
+			continue
 		var delta := target.global_position-origin
 		if delta.length_squared()>4 and absf(hit.direction.angle_to(delta)) > half_angle:
 			continue

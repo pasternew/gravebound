@@ -3,6 +3,16 @@ extends Node2D
 var items: Array[Dictionary] = []
 var reduced := false
 
+func bolt(a: Vector2,b: Vector2,tint: Color) -> void:
+	var points := PackedVector2Array()
+	for i in 9:
+		var p := a.lerp(b,i/8.0)-Vector2(0,16)
+		if i>0 and i<8 and not reduced:
+			p += Vector2(randf_range(-6,6),randf_range(-6,6))
+		points.append(p.round())
+	items.append({"p":a,"v":Vector2.ZERO,"color":tint,"age":0.0,"life":0.2,"type":3,"path":points})
+	queue_redraw()
+
 func burst(at: Vector2, color: Color, count: int) -> void:
 	queue_redraw()
 	if reduced:
@@ -38,6 +48,11 @@ func _draw() -> void:
 		var color := Color(item.color,minf(1,2.1*(1-t)))
 		var p: Vector2 = item.p.round()
 		match item.type:
+			3:
+				if not reduced:
+					draw_polyline(item.path,Color(color,color.a*0.38),5)
+				draw_polyline(item.path,color,2)
+				draw_polyline(item.path,Color(Color.WHITE,color.a),1)
 			0: draw_line(p,p-item.v*0.04,color,2)
 			1:
 				var font := ThemeDB.fallback_font

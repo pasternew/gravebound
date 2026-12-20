@@ -73,6 +73,8 @@ func _draw() -> void:
 	var n := dir.orthogonal()
 	var tip := Vector2(0,-16)
 	var color: Color = [Color("ff574a"),Color("ffcd75"),Color("62ffdc"),Color("fc4d41")][style]
+	if hit.element in arena.Hurtbox.TINT:
+		color = Color(arena.Hurtbox.TINT[hit.element])
 	for i in trail.size():
 		var a := tip+trail[i]-global_position
 		draw_line(a,a+dir*6,Color(color,0.07*(i+1)),1+i/3.0)

@@ -27,6 +27,9 @@ var xp := 0
 var hit_time := 0.0
 signal progress_changed
 
+func bonus(key: String) -> int:
+	return bag.bonus(key)
+
 func arm(field: Node) -> void:
 	add_child(combat)
 	combat.setup(self,field)
@@ -62,6 +65,9 @@ func _physics_process(dt: float) -> void:
 			roll_buffer = 0.14
 		return
 	vitals.tick(dt)
+	hurtbox.conditions.tick(dt,hurtbox)
+	if vitals.health<=0:
+		return
 	bag.lock = maxf(0,bag.lock-dt)
 	for slot in 4:
 		if Input.is_action_just_pressed("quick_"+str(slot)):
@@ -92,7 +98,7 @@ func _physics_process(dt: float) -> void:
 		velocity = Pose.heading(facing) * ROLL_DISTANCE * (_curve(t1)-_curve(t0)) / dt
 	else:
 		running = wish != Vector2.ZERO and combat.phase==combat.Phase.READY and Input.is_action_pressed("sprint") and not vitals.exhausted and vitals.stamina >= 19.0*dt
-		var goal := wish * (SPRINT if running else WALK)*combat.pace()*(1.0+bag.bonus("speed")*0.01)
+		var goal: Vector2 = wish * (SPRINT if running else WALK)*combat.pace()*(1.0+bonus("speed")*0.01)*hurtbox.conditions.pace()
 		velocity = velocity.move_toward(goal,(1290 if wish else 1640)*dt)
 		if wish:
 			facing = direction

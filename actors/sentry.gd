@@ -60,6 +60,8 @@ func _hit(_damage: float) -> void:
 		cooldown = 0.28
 
 func stun(duration: float) -> void:
+	if not box.conditions.apply("stun",duration):
+		return
 	disabled = duration
 	windup = 0
 	cooldown = 0.35
@@ -74,6 +76,7 @@ func _down() -> void:
 	field.hero.gain_xp(25)
 
 func restore() -> void:
+	box.conditions.clear()
 	position = home
 	vitals.health = vitals.max_health
 	box.collision_layer = field.HOSTILE
@@ -99,12 +102,16 @@ func _physics_process(dt: float) -> void:
 	flash = maxf(0,flash-dt)
 	recoil = maxf(0,recoil-dt)
 	vitals.tick(dt)
+	box.conditions.tick(dt,box)
+	if vitals.health<=0 or box.conditions.has("freeze"):
+		return
+	dt *= box.conditions.pace() if disabled<=0 else 1.0
 	velocity = box.take_motion(dt)+(home-position)*1.7
 	move_and_slide()
 	if disabled>0:
 		disabled -= dt
 		return
-	if not active or not field.hero.enabled:
+	if not active or not field.hero.enabled or box.conditions.has("silence"):
 		return
 	var diff: Vector2 = field.hero.position-position
 	if diff.length()>450:
@@ -127,6 +134,7 @@ func _physics_process(dt: float) -> void:
 		field.sound.play(&"warning")
 
 func _draw() -> void:
+	box.conditions.paint(self,-61)
 	var ink := Color("100e20")
 	var gold := Color("c48350")
 	var ember := Color("ff5c3b") if active else Color("f6c563")

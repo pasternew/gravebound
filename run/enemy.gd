@@ -83,6 +83,8 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool) -> void
 	box.armor = ARMOR[kind]+(2 if elite else 0)
 	box.impulse = Vector2.ZERO
 	box.broken = 0
+	box.conditions.clear()
+	box.conditions.boss = kind==Kind.KING
 	box.collision_layer = 0
 	vitals.max_health = roundf(HEALTH[kind]*director.health_scale*(1.85 if elite else 1.0))
 	vitals.health = vitals.max_health
@@ -128,6 +130,8 @@ func _die() -> void:
 func stun(seconds: float) -> void:
 	if state in [State.OUT,State.FALL,State.RISE,State.SHIFT]:
 		return
+	if not box.conditions.apply("stun",seconds):
+		return
 	_enter(State.STUN,minf(seconds,0.42 if kind==Kind.KING else 1.4))
 	cooldown = 0.22
 
@@ -151,6 +155,19 @@ func tick(dt: float, visible_area: Rect2) -> void:
 		_render()
 		return
 	vitals.tick(dt)
+	box.conditions.tick(dt,box)
+	if state==State.FALL:
+		return
+	if state!=State.SHIFT:
+		if box.conditions.has("freeze") or box.conditions.has("fear") or (state!=State.STUN and box.conditions.has("stun")):
+			age -= dt
+			if box.conditions.has("fear"):
+				var room: Rect2 = director.bounds.grow(-radius)
+				position = (position+field.hero.position.direction_to(position)*65*dt).clamp(room.position,room.end)
+			_render()
+			return
+		if box.conditions.has("silence") and kind in [Kind.HEXER,Kind.KING] and state==State.WIND:
+			_enter(State.REST,0.35)
 	cooldown = maxf(0,cooldown-dt)
 	var delta: Vector2 = field.hero.position-position
 	var dist := delta.length()
@@ -186,6 +203,7 @@ func tick(dt: float, visible_area: Rect2) -> void:
 			if age>=duration:
 				_enter(State.SEEK)
 	var mass := 0.08 if kind==Kind.KING else (0.46 if kind==Kind.WARDEN or elite else 1.0)
+	velocity_now *= box.conditions.pace()
 	velocity_now += box.take_motion(dt)*mass
 	if state==State.SEEK:
 		velocity_now += steer*mass
@@ -323,6 +341,7 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO,radius+8+7*(1-t),0,TAU,32,CYAN if state==State.RISE else GOLD,2)
 		return
 	var y: float = -HEIGHT[kind]-(5 if elite else 0)
+	box.conditions.paint(self,int(y)-17)
 	if kind!=Kind.KING and (elite or vitals.health<vitals.max_health):
 		draw_rect(Rect2(-14,y-3,28,5),Color("120e20"))
 		draw_rect(Rect2(-13,y-2,round(26*vitals.health/vitals.max_health),3),GOLD if elite else CRIMSON)
