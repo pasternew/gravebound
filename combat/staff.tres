@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/weapon.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"staff"
+title = "Уголь вечерницы"
+style = 2
+cue = &"staff"
+damage = 31
+reach = 280
+speed = 238
+windup = 0.21
+active = 0.12
+recovery = 0.25
+targets = 1
+push = 86
+mana = 11
+element = &"arcane"
+penetration = 1
+passive = &"resonance"
+special_cost = 30
+cooldown = 2.8

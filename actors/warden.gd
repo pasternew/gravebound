@@ -18,23 +18,57 @@ var roll_delay := 0.0
 var roll_buffer := 0.0
 var trail_time := 0.0
 var enabled := true
+var combat := preload("res://combat/fighter.gd").new()
+var weapon_view := preload("res://actors/weapon_view.gd").new()
+var hurtbox: Area2D
+var level := 1
+var xp := 0
+var hit_time := 0.0
+signal progress_changed
+
+func arm(field: Node) -> void:
+	add_child(combat)
+	combat.setup(self,field)
+	hurtbox = field.attach(self,true)
+	hurtbox.fighter = combat
+	weapon_view.hero = self
+	weapon_view.fighter = combat
+	add_child(weapon_view)
+
+func gain_xp(amount: int) -> void:
+	xp += amount
+	while xp>=100:
+		xp -= 100
+		level += 1
+		vitals.max_health += 5
+		vitals.heal(5)
+		combat.field.sound.play(&"level")
+		combat.field.effects.wave(position,48,combat.field.GOLD)
+	progress_changed.emit()
 
 func _ready() -> void:
 	vitals.damaged.connect(_on_damage)
 	_make_dust()
 
 func _physics_process(dt: float) -> void:
-	if not enabled or vitals.health <= 0:
+	if not enabled or vitals.health <= 0 or not hurtbox:
 		dust.emitting = false
 		return
+	if combat.field.freeze>0 and not combat.field.safe:
+		combat.read_inputs()
+		if Input.is_action_just_pressed("roll"):
+			roll_buffer = 0.14
+		return
 	vitals.tick(dt)
+	hit_time = maxf(0,hit_time-dt)
 	roll_delay = maxf(0.0,roll_delay-dt)
 	roll_buffer = maxf(0.0,roll_buffer-dt)
 	var wish := Input.get_vector("move_left","move_right","move_up","move_down")
 	var direction := Pose.direction(wish) if wish else facing
 	if Input.is_action_just_pressed("roll"):
 		roll_buffer = 0.1
-	if roll_buffer > 0 and roll_delay <= 0 and vitals.spend_stamina(ROLL_COST,0.62):
+	if roll_buffer > 0 and roll_delay <= 0 and combat.can_roll() and vitals.spend_stamina(ROLL_COST,0.62):
+		combat.cancel_for_roll()
 		state = M.ROLL
 		facing = direction
 		roll_buffer = 0
@@ -42,6 +76,7 @@ func _physics_process(dt: float) -> void:
 		trail_time = 0
 		roll_delay = 0.55
 		vitals.invulnerable = maxf(vitals.invulnerable,0.235)
+	combat.tick(dt,state==M.ROLL)
 	var running := false
 	if state == M.ROLL:
 		# Integrate the speed curve over the tick to preserve distance.
@@ -50,12 +85,19 @@ func _physics_process(dt: float) -> void:
 		var t1 := roll_time/ROLL_DURATION
 		velocity = Pose.heading(facing) * ROLL_DISTANCE * (_curve(t1)-_curve(t0)) / dt
 	else:
-		running = wish != Vector2.ZERO and Input.is_action_pressed("sprint") and not vitals.exhausted and vitals.stamina >= 19.0*dt
-		var goal := wish * (SPRINT if running else WALK)
+		running = wish != Vector2.ZERO and combat.phase==combat.Phase.READY and Input.is_action_pressed("sprint") and not vitals.exhausted and vitals.stamina >= 19.0*dt
+		var goal := wish * (SPRINT if running else WALK)*combat.pace()
 		velocity = velocity.move_toward(goal,(1290 if wish else 1640)*dt)
 		if wish:
 			facing = direction
+	var kick: Vector2 = hurtbox.take_motion(dt)
+	if state==M.ROLL:
+		kick = Vector2.ZERO
+	var base_speed := velocity
+	velocity += kick
 	move_and_slide()
+	if kick.length_squared()>0.01:
+		velocity = base_speed
 	var moved := get_position_delta().length()
 	if state != M.ROLL:
 		state = M.IDLE
@@ -63,6 +105,12 @@ func _physics_process(dt: float) -> void:
 			state = M.RUN if running and vitals.spend_stamina(19.0*dt,0.42) else M.WALK
 	dust.emitting = moved > 0.3
 	view.update_pose(state,facing,dt,moved,roll_time/ROLL_DURATION)
+	weapon_view.queue_redraw()
+	var pose := combat.pose_index()
+	if state!=M.ROLL and pose>=0:
+		view.show_action(pose,Pose.direction(combat.direction))
+	elif state!=M.ROLL and hit_time>0:
+		view.show_action(44+clampi(int((0.24-hit_time)*25),0,5),facing)
 	if state == M.ROLL:
 		trail_time -= dt
 		if trail_time <= 0 and moved > 1:
@@ -76,6 +124,9 @@ func _curve(t: float) -> float:
 	return t + 0.46*sin(PI*t)/PI
 
 func _on_damage(_amount: float) -> void:
+	hit_time = 0.24
+	if combat.field and combat.field.effects.reduced:
+		return
 	view.modulate = Color(2.4,0.5,0.45)
 	view.create_tween().tween_property(view,"modulate",Color.WHITE,0.22)
 

@@ -16,8 +16,15 @@ var lights: Array[Sprite2D] = []
 var occluders: Array[Sprite2D] = []
 var clock := 0.0
 var near_shrine := false
+const HAVEN := Vector2(1344,180)
+const SEAL := Vector2(512,320)
+var arena := preload("res://combat/arena.gd").new()
+var gate := preload("res://world/gate.gd").new()
+var travelling := false
+var shrine_at := Vector2.ZERO
 
 func _ready() -> void:
+	preload("res://combat/bindings.gd").install()
 	camera.track(player,EXTENT)
 	var gradient := Gradient.new()
 	gradient.offsets = PackedFloat32Array([0.0,0.12,0.48,1.0])
@@ -57,6 +64,80 @@ func _ready() -> void:
 		_prop(4,point)
 	_light(Vector2(512,310),Color("3095c7"),1.9,0.27)
 	player.vitals.died.connect(_return_to_seal)
+	add_child(arena)
+	arena.setup(player,camera)
+	player.arm(arena)
+	for spot in [Vector2(573,320),Vector2(686,280),Vector2(701,317),Vector2(406,211)]:
+		var sentry := preload("res://actors/sentry.gd").new()
+		$Actors.add_child(sentry)
+		sentry.setup(arena,spot)
+	_build_haven()
+	gate.z_index = -1
+	$Actors.add_child(gate)
+	travel(true)
+
+func _build_haven() -> void:
+	var floor_sprite := Sprite2D.new()
+	floor_sprite.texture = preload("res://art/haven.png")
+	floor_sprite.position = HAVEN
+	floor_sprite.z_index = -3
+	add_child(floor_sprite)
+	for side in [-1,1]:
+		_solid(HAVEN+Vector2(250*side,0),Vector2(18,360))
+		_solid(HAVEN+Vector2(136*side,90),Vector2(76,19))
+		_solid(HAVEN+Vector2(208*side,59),Vector2(18,12))
+		_solid(HAVEN+Vector2(224*side,75),Vector2(30,14))
+		_solid(HAVEN+Vector2(68*side,-68),Vector2(18,11))
+		for offset in [Vector2(136,124),Vector2(68,99),Vector2(208,-27),Vector2(224,-5)]:
+			_light(HAVEN+Vector2(side*offset.x,-offset.y),Color("ff8638"),1.32,0.52)
+	_solid(HAVEN+Vector2(0,-95),Vector2(640,40))
+	_solid(HAVEN+Vector2(0,136),Vector2(640,34))
+	_light(HAVEN+Vector2(115,-25),Color("28c6cd"),1.4,0.53)
+
+func travel(to_haven: bool) -> void:
+	arena.clear()
+	arena.safe = to_haven
+	player.combat.reset()
+	player.velocity = Vector2.ZERO
+	player.hurtbox.impulse = Vector2.ZERO
+	player.roll_time = 0
+	player.roll_delay = 0
+	player.roll_buffer = 0
+	player.hit_time = 0
+	player.state = 0
+	player.facing = 2
+	player.position = HAVEN if to_haven else SEAL
+	gate.position = HAVEN+Vector2(115,0) if to_haven else SEAL+Vector2(-157,16)
+	gate.haven = to_haven
+	gate.nearby = false
+	near_shrine = false
+	if to_haven:
+		camera.track(player,Vector2i(640,360),Vector2i(1024,0))
+		var stats: Node = player.vitals
+		stats.health = stats.max_health
+		stats.stamina = stats.max_stamina
+		stats.mana = stats.max_mana
+		stats.exhausted = false
+		stats.invulnerable = 0
+		stats.changed.emit()
+	else:
+		camera.track(player,EXTENT)
+	for unit in arena.units:
+		unit.restore()
+
+func _transfer(to_haven: bool) -> void:
+	travelling = true
+	player.enabled = false
+	arena.sound.play(&"gate")
+	var tween := create_tween()
+	tween.tween_property(self,"modulate",Color.BLACK,0.18)
+	tween.tween_callback(travel.bind(to_haven))
+	tween.tween_property(self,"modulate",Color.WHITE,0.22)
+	tween.tween_callback(_arrive)
+
+func _arrive() -> void:
+	travelling = false
+	player.enabled = true
 
 func _solid(pos: Vector2, dimensions: Vector2) -> void:
 	var shape := RectangleShape2D.new()
@@ -116,10 +197,17 @@ func _process(dt: float) -> void:
 func _physics_process(_dt: float) -> void:
 	if not player.enabled:
 		return
+	gate.nearby = player.position.distance_squared_to(gate.position)<44*44
+	if gate.nearby and Input.is_action_just_pressed("interact") and player.state!=player.M.ROLL and player.combat.phase==player.combat.Phase.READY:
+		_transfer(not arena.safe)
+		return
+	if arena.safe:
+		return
 	near_shrine = false
 	for pos in SHRINES:
 		if player.position.distance_squared_to(pos) < 48*48:
 			near_shrine = true
+			shrine_at = pos
 			if Input.is_action_just_pressed("interact") and player.vitals.health < player.vitals.max_health:
 				if player.vitals.spend_mana(25):
 					player.vitals.heal(35)
@@ -132,10 +220,8 @@ func _physics_process(_dt: float) -> void:
 			player.vitals.hurt(14)
 
 func _return_to_seal() -> void:
-	player.enabled = false
-	var fade := create_tween()
-	fade.tween_property(self,"modulate",Color.BLACK,0.45)
-	fade.tween_callback(get_tree().reload_current_scene)
+	if not travelling:
+		_transfer(true)
 
 func _draw() -> void:
 	for center in THORNS:
@@ -156,15 +242,19 @@ func _draw() -> void:
 				draw_rect(Rect2(peak,Vector2(1,2)),Color("ffc57a"))
 
 func _on_air_draw() -> void:
+	if near_shrine and player.vitals.health < player.vitals.max_health:
+		var at := shrine_at-Vector2(4,89)
+		$Air.draw_string_outline(ThemeDB.fallback_font,at,"E",HORIZONTAL_ALIGNMENT_LEFT,-1,12,4,Color("111020"))
+		$Air.draw_string(ThemeDB.fallback_font,at,"E",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("79ffce") if player.vitals.mana>=25 else Color("ef6658"))
 	for i in 220:
 		var t := clock*(0.35+i%7*0.07)
 		var x := fposmod(i*173+sin(i+t)*10,1024)
 		var y := fposmod(i*i*23-i*7-t*(3+i%9),640)
 		var color := Color("71ffd8") if i%4 else Color("ffc477")
 		color.a = 0.5+0.48*sin(t*3+i)
-		$Air.draw_rect(Rect2(round(x),round(y),1+i%2,1),color)
+		$Air.draw_rect(Rect2(round(x)+(1024 if arena.safe else 0),round(y),1+i%2,1),color)
 	for i in 41:
 		var x := fposmod(i*271+sin(i+clock)*8+clock*9,1024)
 		var y := fposmod(i*139+clock*(12+i%8),640)
-		var pos := Vector2(x,y).round()
+		var pos := Vector2(x+(1024 if arena.safe else 0),y).round()
 		$Air.draw_line(pos,pos+Vector2(3,round(2*cos(i+clock*3))),Color("bc3652"),2)

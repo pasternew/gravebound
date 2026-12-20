@@ -94,6 +94,8 @@ var tilt := 0.0
 var running := false
 var rolling := false
 var phase := 0.0
+var action := -1
+var grip := Vector2.ZERO
 
 func _initialize() -> void:
 	var sheet := Pixels.new(512,64*38)
@@ -129,6 +131,16 @@ func paint(motion: int, i: int, d: int) -> void:
 		height = -fold*5.0
 		lean = 2
 	var far := 1 if face.x <= 0 else -1
+	if action>=0:
+		var pose := action%12
+		var thrust := sin(PI*pose/11.0)
+		lean = [-2,-3,-4,-3,2,6,7,6,4,2,1,0][pose] if action<12 else thrust*2
+		height = -thrust*2
+		step = thrust*4
+		if action>=36:
+			lean = -1 if action<44 else -sin((action-43)*PI/6)*6
+			height = -2 if action<44 else lean*0.52
+			step = 3
 	var rear := cos(tilt)*face.y - sin(tilt)*0.82 < -0.3
 	if not rear:
 		cloak()
@@ -154,6 +166,8 @@ func paint(motion: int, i: int, d: int) -> void:
 					p.dot(x,y,HOOD.x)
 	if mirror:
 		p.img.flip_x()
+		if action>=0:
+			grip.x = 63-grip.x
 
 # Tilt is a somersault around the lateral body axis. Depth is foreshortened.
 func joint(lateral: float, forward: float, up: float) -> Vector2:
@@ -175,6 +189,22 @@ func limb(side: int, leg: bool) -> void:
 	else:
 		a = joint(side*7,0,22)
 		b = joint(side*(8-fold*2),1-swing*0.85+fold*6,13+absf(step)*0.48+fold*10)
+		if action>=0:
+			var near_side := -1 if face.x<=0 else 1
+			var i := action%12
+			var extend := sin(PI*i/11.0)
+			if side==near_side:
+				if action<12:
+					b = joint(side*6,[-1,-3,-4,-3,3,9,13,11,8,6,3,2][i],16+7*sin(i*0.45))
+				elif action<24:
+					b = joint(side*4,7+extend*9,16+extend*6+(6 if face.y < -0.5 else 0))
+				elif action<36:
+					b = joint(side*7,4+extend*6,14+extend*10)
+				elif action<44:
+					b = joint(side*5,9,18+sin(i*0.5)*3)
+				grip = b
+			elif action>=12 and action<24:
+				b = joint(side*3,6-extend*7,15+extend*6)
 	p.line(a.x,a.y,b.x,b.y,INK,7)
 	p.line(a.x,a.y,b.x,b.y,STEEL[0],5)
 	p.line(a.x-1,a.y-1,b.x-1,b.y-1,STEEL[1],3)

@@ -15,12 +15,20 @@ func _ready() -> void:
 			atlas.atlas = SHEET
 			atlas.region = Rect2(d*64,i*64,64,64)
 			frames.add_frame(&"default",atlas)
+	frames.add_animation(&"combat")
+	for i in 528:
+		var part := AtlasTexture.new()
+		part.atlas = preload("res://art/actions.png")
+		part.region = Rect2((i%8)*96,floori(i/8.0)*96,96,96)
+		frames.add_frame(&"combat",part)
 	sprite_frames = frames
 	centered = false
 	offset = -Pose.PIVOT
 	update_pose(M.IDLE,2,0,0,0)
 
 func update_pose(next: int, direction: int, dt: float, distance: float, roll_fraction: float) -> void:
+	animation = &"default"
+	offset = -Pose.PIVOT
 	if motion != next:
 		if motion == M.IDLE or next == M.IDLE or next == M.ROLL:
 			cycle = 0
@@ -34,6 +42,11 @@ func update_pose(next: int, direction: int, dt: float, distance: float, roll_fra
 	cycle = fposmod(cycle,1.0)
 	var row: int = Pose.START[motion] + int(cycle*Pose.COUNTS[motion])
 	frame = row*Pose.DIRECTIONS + heading
+
+func show_action(row: int, direction: int) -> void:
+	animation = &"combat"
+	offset = -Pose.PIVOT-Vector2(16,16)
+	frame = row*8+direction
 
 func trail() -> void:
 	var ghost := Sprite2D.new()

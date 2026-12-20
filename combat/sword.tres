@@ -1,0 +1,20 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/weapon.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sword"
+title = "Кромка заката"
+style = 0
+damage = 24
+reach = 54
+windup = 0.105
+active = 0.1
+recovery = 0.18
+push = 108
+targets = 5
+critical = 0.18
+passive = &"third_cut"
+special_cost = 26
+cooldown = 1.35

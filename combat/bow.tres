@@ -1,0 +1,23 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://combat/weapon.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bow"
+title = "Тисовый шёпот"
+style = 1
+cue = &"bow"
+damage = 26
+reach = 400
+speed = 460
+windup = 0.16
+active = 0.085
+recovery = 0.22
+targets = 1
+push = 64
+critical = 0.23
+multiplier = 2
+penetration = 0.3
+passive = &"full_draw"
+cooldown = 2.1

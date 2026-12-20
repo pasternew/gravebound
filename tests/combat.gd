@@ -1,0 +1,321 @@
+extends "res://tests/character.gd"
+
+const Strike = preload("res://combat/strike.gd")
+const F = preload("res://combat/fighter.gd")
+const P = F.Phase
+var field: Node
+var fighter: Node
+var target: CharacterBody2D
+var other: CharacterBody2D
+var aim_at := Vector2(560,164)
+var pin_mouse := false
+
+func _physics_process_mouse() -> void:
+	if pin_mouse:
+		var mouse := InputEventMouseMotion.new()
+		mouse.position = aim_at
+		root.push_input(mouse,true)
+
+func course() -> void:
+	for a in ["strike","special","guard","roll","move_left","move_right","move_up","move_down"]:
+		Input.action_release(a)
+	world.travel(true)
+	world.travel(false)
+	fighter.equip(0)
+	fighter.secondary = 1
+	fighter.cooldowns = [0.0,0.0,0.0]
+	fighter.rng.seed = 923
+	field.effects.reduced = false
+	aim_at = Vector2(560,164)
+	await ticks(3)
+
+func live_bolts() -> int:
+	var n := 0
+	for bolt in field.pool:
+		if bolt.visible:
+			n += 1
+	return n
+
+func until_active() -> void:
+	for i in 38:
+		if fighter.phase==P.ACTIVE:
+			return
+		await ticks(1)
+	expect(false,"active frame missing")
+
+func incoming() -> void:
+	var hit := Strike.new(target,Vector2.LEFT,17,110)
+	hero.hurtbox.receive(hit)
+
+func run() -> void:
+	change_scene_to_file("res://game/main.tscn")
+	await scene_changed
+	scene = current_scene
+	world = scene.world
+	field = world.arena
+	hero = world.player
+	stats = hero.vitals
+	fighter = hero.combat
+	target = field.units[0]
+	other = field.units[1]
+	expect(InputMap.action_get_events("strike")[0].button_index==MOUSE_BUTTON_LEFT,"mouse primary")
+	expect(InputMap.action_get_events("special")[0].button_index==MOUSE_BUTTON_RIGHT,"mouse secondary")
+	isolate_combat()
+	for action in ["move_left","move_right","move_up","move_down","sprint","pause","interact","zoom_view","roll"]:
+		Input.action_release(action)
+		InputMap.action_erase_events(action)
+	physics_frame.connect(_physics_process_mouse)
+	pin_mouse = true
+	await ticks(90)
+	await press("strike")
+	await ticks(18)
+	expect(field.safe and fighter.phase==P.READY and live_bolts()==0,"no combat at home")
+	incoming()
+	expect(stats.health==stats.max_health,"safe invulnerability")
+	reset_at(world.gate.position-Vector2(28,0))
+	await ticks(4)
+	await snap("gate")
+	await press("interact")
+	await ticks(33)
+	expect(not field.safe and hero.enabled,"depart")
+	expect(fighter.aim().x>0.98,"mouse to world "+str(fighter.aim()))
+	expect(hero.view.sprite_frames.get_frame_count("combat")==528,"combat sheet")
+	expect(field.sound.streams.size()==11,"sound bank")
+	var hashes := {}
+	for cue in field.sound.streams:
+		var data: PackedByteArray = field.sound.streams[cue].data
+		expect(data.size()>12000 and data.count(0)<data.size()*0.5,"sample "+str(cue))
+		hashes[hash(data)]=true
+	expect(hashes.size()==11,"unique sound cues")
+	await press("strike")
+	await ticks(3)
+	expect(fighter.phase==P.WINDUP and target.vitals.health==135,"windup harmless")
+	await snap("sword_wind")
+	await until_active()
+	var hp: float = target.vitals.health
+	expect(hp<135 and target.box.impulse.length()>0,"blade contact")
+	await ticks(3)
+	await snap("cut")
+	await ticks(10)
+	expect(target.vitals.health==hp,"one hit per swing")
+	expect(target.position.x>target.home.x,"knockback")
+	expect(fighter.phase==P.RECOVER or fighter.phase==P.READY,"recovery phase")
+	await ticks(12)
+	await press("strike")
+	await until_active()
+	expect(fighter.combo==2,"second cut")
+	await ticks(26)
+	await press("strike")
+	await until_active()
+	expect(fighter.combo==3 and fighter.packet.heavy,"finisher")
+	expect(target.box.broken>0 and field.freeze>0,"armor break and hit stop "+str([target.position,target.vitals.health,target.box.broken,field.freeze,fighter.packet.struck.size()]))
+	var frozen: float = fighter.elapsed
+	await ticks(1)
+	expect(fighter.elapsed==frozen,"timing frozen")
+	await snap("combo")
+	await course()
+	Input.action_press("strike")
+	await ticks(32)
+	expect(fighter.phase==P.WINDUP and fighter.charge>0.6,"charge")
+	Input.action_release("strike")
+	await until_active()
+	expect(fighter.heavy and stats.stamina==85,"heavy cost")
+	await course()
+	Input.action_press("strike")
+	await ticks(12)
+	await press("roll")
+	Input.action_release("strike")
+	expect(hero.state==M.ROLL and fighter.phase==P.READY and target.vitals.health==135,"cancel attack into roll")
+	incoming()
+	expect(stats.health==stats.max_health,"evade")
+	await ticks(12)
+	await press("strike")
+	await ticks(10)
+	expect(fighter.rush and fighter.heavy,"rolling counter")
+	await course()
+	aim_at = Vector2(48,164)
+	await press("strike")
+	await until_active()
+	expect(target.vitals.health==135,"rear exclusion")
+	await course()
+	await press("special")
+	await until_active()
+	expect(stats.stamina==74 and fighter.cooldowns[0]>0 and target.vitals.health<135,"sweep")
+	await snap("spin")
+	await ticks(32)
+	await press("special")
+	expect(fighter.phase==P.READY and fighter.cooldowns[0]>0,"cooldown enforced")
+	await course()
+	Input.action_press("guard")
+	await ticks(3)
+	incoming()
+	expect(fighter.riposte_left>0 and target.disabled>0 and stats.health==stats.max_health,"perfect parry")
+	await snap("parry")
+	Input.action_release("guard")
+	await ticks(9)
+	await press("strike")
+	await until_active()
+	expect(fighter.counter and fighter.packet.critical and target.vitals.health<=64,"critical riposte")
+	await snap("critical")
+	await course()
+	Input.action_press("guard")
+	await ticks(16)
+	incoming()
+	expect(stats.stamina==82 and stats.health==stats.max_health,"normal block")
+	await snap("block")
+	stats.stamina = 10
+	incoming()
+	expect(fighter.phase==P.STAGGER and stats.health==stats.max_health-17 and stats.exhausted,"guard break")
+	await course()
+	aim_at = Vector2(70,164)
+	Input.action_press("guard")
+	await ticks(4)
+	incoming()
+	expect(stats.health==stats.max_health-17,"rear guard bypass")
+	await course()
+	await press("ranged")
+	expect(fighter.weapon.id==&"bow","ranged slot")
+	Input.action_press("guard")
+	await ticks(8)
+	expect(fighter.pose_index() in range(50,58),"bow guard")
+	await snap("bow_guard")
+	Input.action_release("guard")
+	await ticks(3)
+	await press("strike")
+	await ticks(6)
+	await snap("draw")
+	await until_active()
+	expect(live_bolts()==1 and target.vitals.health==135,"arrow released")
+	await ticks(4)
+	await snap("arrow")
+	await ticks(7)
+	expect(target.vitals.health<135 and live_bolts()==0,"arrow direct hit")
+	await course()
+	await press("ranged")
+	Input.action_press("strike")
+	await ticks(39)
+	Input.action_release("strike")
+	await until_active()
+	await ticks(20)
+	expect(target.vitals.health<135 and field.units[2].vitals.health<135,"charged arrow penetrates")
+	await course()
+	await press("ranged")
+	await press("special")
+	await until_active()
+	expect(live_bolts()==5 and stats.stamina==76,"fan shot")
+	await ticks(5)
+	await snap("volley")
+	await course()
+	await press("swap_ranged")
+	expect(fighter.weapon.id==&"staff","staff selection")
+	Input.action_press("guard")
+	await ticks(8)
+	expect(fighter.pose_index() in range(58,66),"staff guard")
+	await snap("staff_guard")
+	Input.action_release("guard")
+	await ticks(3)
+	await press("blade")
+	await press("ranged")
+	expect(fighter.weapon.id==&"staff","remember alternate set")
+	other.home = Vector2(591,339)
+	other.position = other.home
+	await press("strike")
+	await until_active()
+	expect(stats.mana==89 and live_bolts()==1,"mana on cast")
+	await ticks(8)
+	await snap("bolt")
+	await ticks(8)
+	expect(target.vitals.health<135 and other.vitals.health<135 and live_bolts()==0,"arcane splash")
+	await snap("explosion")
+	await course()
+	await press("swap_ranged")
+	await press("special")
+	await until_active()
+	expect(stats.mana==70 and target.vitals.health<135 and other.vitals.health<135,"nova")
+	await ticks(8)
+	await snap("nova")
+	await course()
+	other.home = Vector2(686,280)
+	other.restore()
+	await press("swap_ranged")
+	Input.action_press("strike")
+	await ticks(50)
+	Input.action_release("strike")
+	expect(fighter.charge==1 and stats.mana<79 and live_bolts()==1,"full charge fires")
+	await press("pause")
+	await ticks(3)
+	var bolt_at: Vector2 = field.pool[0].position
+	await ticks(8)
+	expect(paused and field.pool[0].position==bolt_at,"pause freezes projectile")
+	await press("pause")
+	await ticks(20)
+	expect(target.vitals.health<80,"charged staff damage")
+	await course()
+	await press("swap_ranged")
+	stats.mana = 0
+	await press("strike")
+	await ticks(23)
+	expect(fighter.phase==P.READY and live_bolts()==0,"insufficient mana")
+	await course()
+	stats.stamina = 0
+	await press("special")
+	await ticks(20)
+	expect(fighter.phase==P.READY and target.vitals.health==135,"insufficient stamina")
+	await course()
+	await press("auto_aim")
+	await ticks(18)
+	expect(fighter.auto and target.vitals.health<135,"automatic primary attacks")
+	await press("auto_aim")
+	await ticks(20)
+	expect(target.windup>0,"enemy telegraph")
+	await snap("warning")
+	await ticks(63)
+	expect(stats.health==stats.max_health-17 and hero.position.x<512,"enemy bolt damages and pushes")
+	await course()
+	field.stop(0.1)
+	await press("strike")
+	await ticks(17)
+	expect(target.vitals.health<135,"buffer primary during hit stop")
+	await course()
+	var sample = fighter.weapon.duplicate()
+	sample.damage = 10
+	sample.critical = 0
+	fighter.equip_resource(sample)
+	await press("strike")
+	await until_active()
+	expect(target.vitals.health==129 and F.KIT[0].damage==24,"resource variation and base armor")
+	await course()
+	for i in 2:
+		field.shoot(hero.position,Strike.new(hero,Vector2.DOWN,10,0),16,360,12,1)
+	await ticks(5)
+	expect(live_bolts()==0,"range expiry")
+	await course()
+	await press("reduce_fx")
+	field.stop(0.1)
+	expect(field.effects.reduced and field.freeze==0 and field.shake==0,"reduced effects")
+	var count: int = field.pool.size()
+	for i in 3:
+		field.shoot(Vector2(385,314),Strike.new(hero,Vector2.UP,30,40),16,600,280,1)
+		await ticks(8)
+		expect(live_bolts()==0,"terrain intercept")
+	expect(field.pool.size()==count,"reuse bolt pool")
+	expect(not field.hitbox.clear_path(Vector2(385,314),Vector2(385,220)),"solid line of sight")
+	var xp: int = hero.xp
+	for unit in field.units:
+		unit.box.receive(Strike.new(hero,Vector2.RIGHT,200,0))
+	expect(hero.level==2 and hero.xp==xp and stats.max_health==105,"training level")
+	expect(target.box.collision_layer==0,"dead untargetable")
+	await ticks(218)
+	expect(target.box.collision_layer==16 and target.vitals.health==135,"revive")
+	await snap("level")
+	await course()
+	reset_at(world.gate.position)
+	await press("interact")
+	await ticks(36)
+	expect(field.safe and hero.level==2 and live_bolts()==0,"return with level")
+	await snap("homecoming")
+	field.sound.silence()
+	OS.delay_msec(130)
+	await ticks(6)
+	print("Combat: ",checks," checks, ",failures," failures")
+	quit(1 if failures else 0)

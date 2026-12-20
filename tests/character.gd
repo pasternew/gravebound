@@ -64,7 +64,14 @@ func run() -> void:
 	world = scene.world
 	hero = world.player
 	stats = hero.vitals
+	isolate_combat()
 	await ticks(92)
+	expect(world.arena.safe and hero.position==world.HAVEN,"safe start")
+	await snap("haven")
+	reset_at(world.gate.position)
+	await press("interact")
+	await ticks(35)
+	expect(not world.arena.safe and hero.position==START,"gate to court")
 	expect(scene.started and hero.enabled,"intro")
 	expect(hero.view.sprite_frames.get_frame_count("default")==304,"atlas")
 	expect(InputMap.action_get_events("sprint")[0].physical_keycode==KEY_SHIFT,"Shift")
@@ -215,6 +222,14 @@ func run() -> void:
 	stats.hurt(200)
 	expect(stats.health==0 and stats.heal(40)==0,"lethal damage")
 	await ticks(110)
-	expect(is_instance_valid(current_scene) and current_scene.world.player.vitals.health==100 and current_scene.world.player.position==START,"respawn")
+	expect(is_instance_valid(current_scene) and current_scene.world.player.vitals.health==100 and current_scene.world.player.position==world.HAVEN and world.arena.safe,"respawn")
+	world.arena.sound.silence()
+	OS.delay_msec(100)
+	await ticks(8)
 	print("Character: ",checks," checks, ",failures," failures")
 	quit(1 if failures else 0)
+
+func isolate_combat() -> void:
+	for action in [&"strike",&"special",&"guard",&"blade",&"ranged",&"swap_ranged",&"auto_aim",&"reduce_fx"]:
+		Input.action_release(action)
+		InputMap.action_erase_events(action)

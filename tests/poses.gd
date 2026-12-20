@@ -11,6 +11,8 @@ func run() -> void:
 	await process_frame
 	scene.get_node("Intro").hide()
 	scene.get_node("Interface").hide()
+	scene.world.travel(false)
+	scene.world.player.weapon_view.hide()
 	var player: Node = scene.world.player
 	scene.world.process_mode = Node.PROCESS_MODE_DISABLED
 	player.enabled = false
