@@ -20,6 +20,9 @@ const HAVEN := Vector2(1344,180)
 const SEAL := Vector2(512,320)
 var arena := preload("res://combat/arena.gd").new()
 var gate := preload("res://world/gate.gd").new()
+var arch := preload("res://world/gate.gd").new()
+var run := preload("res://run/director.gd").new()
+var sentries: Array[Node2D] = []
 var travelling := false
 var shrine_at := Vector2.ZERO
 
@@ -46,7 +49,7 @@ func _ready() -> void:
 	for point in THORNS:
 		_light(point,Color("fb194d"),0.54,0.44)
 	for point in [Vector2(385,407),Vector2(639,407),Vector2(185,202),Vector2(842,192),
-			Vector2(506,514),Vector2(511,109),Vector2(143,449),Vector2(869,455)]:
+			Vector2(506,514),Vector2(143,449),Vector2(869,455)]:
 		_prop(2,point)
 	for point in [Vector2(311,223),Vector2(274,247),Vector2(746,260),Vector2(690,202),
 			Vector2(467,121),Vector2(551,119),Vector2(174,282),Vector2(828,371),
@@ -71,10 +74,36 @@ func _ready() -> void:
 		var sentry := preload("res://actors/sentry.gd").new()
 		$Actors.add_child(sentry)
 		sentry.setup(arena,spot)
+		sentries.append(sentry)
 	_build_haven()
 	gate.z_index = -1
 	$Actors.add_child(gate)
+	arch.z_index = -1
+	arch.position = HAVEN+Vector2(0,-79)
+	arch.expedition = true
+	$Actors.add_child(arch)
+	add_child(run)
+	run.setup(self,get_parent().get_node("Interface"))
+	_build_necropolis()
 	travel(true)
+
+func _build_necropolis() -> void:
+	var floor_sprite := Sprite2D.new()
+	floor_sprite.texture = preload("res://art/necropolis.png")
+	floor_sprite.position = run.ORIGIN
+	floor_sprite.centered = false
+	floor_sprite.z_index = -3
+	add_child(floor_sprite)
+	var center: Vector2 = run.bounds.get_center()
+	for s in [-1,1]:
+		_solid(center+Vector2(s*362,0),Vector2(20,400))
+		_solid(center+Vector2(0,s*179),Vector2(750,20))
+	for x in [126,242,654,770]:
+		for y in [106,465]:
+			_light(run.ORIGIN+Vector2(x,y-9),Color("ff743b"),1.29,0.64)
+	for x in [160,352,544,736]:
+		_light(run.ORIGIN+Vector2(x,55),Color("c14aea"),1.56,0.55)
+	_light(run.START,Color("7458ce"),2.9,0.33)
 
 func _build_haven() -> void:
 	var floor_sprite := Sprite2D.new()
@@ -92,9 +121,11 @@ func _build_haven() -> void:
 			_light(HAVEN+Vector2(side*offset.x,-offset.y),Color("ff8638"),1.32,0.52)
 	_solid(HAVEN+Vector2(0,-95),Vector2(640,40))
 	_solid(HAVEN+Vector2(0,136),Vector2(640,34))
-	_light(HAVEN+Vector2(115,-25),Color("28c6cd"),1.4,0.53)
+	_light(HAVEN+Vector2(0,-120),Color("86bdf8"),1.2,0.29)
+	_light(HAVEN+Vector2(-216,-32),Color("ff9f4d"),0.92,0.32)
 
-func travel(to_haven: bool) -> void:
+func travel(to_haven: bool, expedition := false) -> void:
+	run.finish()
 	arena.clear()
 	arena.safe = to_haven
 	player.combat.reset()
@@ -107,7 +138,10 @@ func travel(to_haven: bool) -> void:
 	player.state = 0
 	player.facing = 2
 	player.position = HAVEN if to_haven else SEAL
-	gate.position = HAVEN+Vector2(115,0) if to_haven else SEAL+Vector2(-157,16)
+	gate.position = HAVEN+Vector2(-216,6) if to_haven else Vector2(512,102)
+	gate.visible = not expedition
+	arch.visible = to_haven
+	arch.nearby = false
 	gate.haven = to_haven
 	gate.nearby = false
 	near_shrine = false
@@ -120,18 +154,29 @@ func travel(to_haven: bool) -> void:
 		stats.exhausted = false
 		stats.invulnerable = 0
 		stats.changed.emit()
+	elif expedition:
+		player.position = run.START
+		camera.track(player,Vector2i(run.SIZE),Vector2i(run.ORIGIN))
+		run.begin()
 	else:
 		camera.track(player,EXTENT)
-	for unit in arena.units:
+	arena.units.clear()
+	for unit in sentries:
 		unit.restore()
+		unit.visible = not expedition
+		unit.set_physics_process(not expedition)
+		if expedition:
+			unit.box.collision_layer = 0
+		else:
+			arena.units.append(unit)
 
-func _transfer(to_haven: bool) -> void:
+func _transfer(to_haven: bool, expedition := false) -> void:
 	travelling = true
 	player.enabled = false
 	arena.sound.play(&"gate")
 	var tween := create_tween()
 	tween.tween_property(self,"modulate",Color.BLACK,0.18)
-	tween.tween_callback(travel.bind(to_haven))
+	tween.tween_callback(travel.bind(to_haven,expedition))
 	tween.tween_property(self,"modulate",Color.WHITE,0.22)
 	tween.tween_callback(_arrive)
 
@@ -195,7 +240,11 @@ func _process(dt: float) -> void:
 	$Air.queue_redraw()
 
 func _physics_process(_dt: float) -> void:
-	if not player.enabled:
+	if not player.enabled or run.stage!=run.Stage.OFF:
+		return
+	arch.nearby = arena.safe and player.position.distance_squared_to(arch.position)<52*52
+	if arch.nearby and Input.is_action_just_pressed("interact") and player.state!=player.M.ROLL:
+		_transfer(false,true)
 		return
 	gate.nearby = player.position.distance_squared_to(gate.position)<44*44
 	if gate.nearby and Input.is_action_just_pressed("interact") and player.state!=player.M.ROLL and player.combat.phase==player.combat.Phase.READY:
@@ -220,7 +269,9 @@ func _physics_process(_dt: float) -> void:
 			player.vitals.hurt(14)
 
 func _return_to_seal() -> void:
-	if not travelling:
+	if run.stage!=run.Stage.OFF:
+		run.lose()
+	elif not travelling:
 		_transfer(true)
 
 func _draw() -> void:
@@ -242,6 +293,7 @@ func _draw() -> void:
 				draw_rect(Rect2(peak,Vector2(1,2)),Color("ffc57a"))
 
 func _on_air_draw() -> void:
+	var offset_x := 2048 if run.stage!=run.Stage.OFF else (1024 if arena.safe else 0)
 	if near_shrine and player.vitals.health < player.vitals.max_health:
 		var at := shrine_at-Vector2(4,89)
 		$Air.draw_string_outline(ThemeDB.fallback_font,at,"E",HORIZONTAL_ALIGNMENT_LEFT,-1,12,4,Color("111020"))
@@ -252,9 +304,9 @@ func _on_air_draw() -> void:
 		var y := fposmod(i*i*23-i*7-t*(3+i%9),640)
 		var color := Color("71ffd8") if i%4 else Color("ffc477")
 		color.a = 0.5+0.48*sin(t*3+i)
-		$Air.draw_rect(Rect2(round(x)+(1024 if arena.safe else 0),round(y),1+i%2,1),color)
+		$Air.draw_rect(Rect2(round(x)+offset_x,round(y),1+i%2,1),color)
 	for i in 41:
 		var x := fposmod(i*271+sin(i+clock)*8+clock*9,1024)
 		var y := fposmod(i*139+clock*(12+i%8),640)
-		var pos := Vector2(x+(1024 if arena.safe else 0),y).round()
+		var pos := Vector2(x+offset_x,y).round()
 		$Air.draw_line(pos,pos+Vector2(3,round(2*cos(i+clock*3))),Color("bc3652"),2)

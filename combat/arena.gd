@@ -75,7 +75,7 @@ func _impact(hit, result: StringName, amount: float, target: Node2D) -> void:
 		effects.burst(point,GOLD,14 if perfect else 5)
 		if perfect:
 			stop(0.09)
-			if is_instance_valid(hit.source) and hit.source.has_method("stun"):
+			if is_instance_valid(hit.source) and hit.source.has_method("stun") and hit.incarnation==hit.source.get_meta("incarnation",0):
 				hit.source.stun(1.45)
 		return
 	var color := Color("ff5f69") if target==hero else (MINT if hit.element==&"arcane" else Color("fff3d4"))

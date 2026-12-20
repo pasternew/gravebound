@@ -1,0 +1,359 @@
+extends CharacterBody2D
+
+const Stats = preload("res://components/vitals.gd")
+const Strike = preload("res://combat/strike.gd")
+const SHEET := preload("res://art/horde.png")
+enum Kind { BONE, HOUND, WARDEN, ARCHER, HEXER, KING }
+enum State { RISE, SEEK, WIND, ATTACK, REST, STUN, SHIFT, FALL, OUT }
+enum Move { CUT, CHARGE, SMASH, SHOT, HEX, RING, SALVO, GRAVES, CALL }
+const HEALTH := [34,26,88,36,43,850]
+const ARMOR := [1,0,6,1,1,5]
+const SPEED := [43,74,30,46,38,38]
+const REACH := [31,115,55,223,208,210]
+const DELAY := [0.42,0.54,0.89,0.74,0.75,0.85,0.79,0.72,0.95]
+const COOLDOWN := [0.86,1.46,1.52,1.87,2.1,1.05]
+const HEIGHT := [38,30,50,40,44,86]
+const CRIMSON := Color("ff534a")
+const GOLD := Color("ffe071")
+const CYAN := Color("75fce7")
+const PATTERNS := [
+	[Move.SALVO,Move.RING,Move.CALL,Move.GRAVES],
+	[Move.CALL,Move.GRAVES,Move.RING,Move.SALVO],
+	[Move.RING,Move.SALVO,Move.GRAVES,Move.CALL,Move.SALVO]
+]
+var vitals := Stats.new()
+var box: Area2D
+var sprite := Sprite2D.new()
+var director: Node
+var field: Node
+var kind := 0
+var state := State.OUT
+var move := 0
+var elite := false
+var summoned := false
+var phase := 0
+var pattern := 0
+var age := 0.0
+var duration := 0.0
+var elapsed := 0.0
+var cooldown := 0.0
+var flash := 0.0
+var turn := 1
+var aim := Vector2.RIGHT
+var mark := Vector2.ZERO
+var step := Vector2.ZERO
+var steer := Vector2.ZERO
+var generation := 0
+var charge_hit := false
+var index := 0
+var radius := 9.0
+var walk_progress := 0.0
+
+func setup(owner_run: Node, slot: int) -> void:
+	director = owner_run
+	field = director.field
+	index = slot
+	collision_layer = 0
+	collision_mask = 0
+	vitals.hit_grace = 0
+	add_child(vitals)
+	box = field.attach(self,false)
+	field.units.erase(self)
+	box.collision_layer = 0
+	vitals.damaged.connect(_damaged)
+	vitals.died.connect(_die)
+	sprite.texture = SHEET
+	sprite.hframes = 24
+	sprite.vframes = 12
+	sprite.offset = Vector2(0,-32)
+	add_child(sprite)
+	hide()
+
+func activate(which: int, point: Vector2, empowered: bool, minion: bool) -> void:
+	kind = which
+	position = point
+	generation += 1
+	set_meta("incarnation",generation)
+	elite = empowered
+	summoned = minion
+	radius = [9,10,13,9,10,24][kind]
+	if elite:
+		radius += 2
+	box.get_child(0).shape.radius = radius
+	box.armor = ARMOR[kind]+(2 if elite else 0)
+	box.impulse = Vector2.ZERO
+	box.broken = 0
+	box.collision_layer = 0
+	vitals.max_health = roundf(HEALTH[kind]*director.health_scale*(1.85 if elite else 1.0))
+	vitals.health = vitals.max_health
+	vitals.invulnerable = 0
+	turn = 1 if index%2==0 else -1
+	phase = 0
+	pattern = 0
+	elapsed = 0
+	walk_progress = 0
+	cooldown = 0.32
+	flash = 0
+	step = Vector2.ZERO
+	steer = Vector2.ZERO
+	aim = position.direction_to(field.hero.position)
+	sprite.flip_h = aim.x<0
+	sprite.scale = Vector2.ONE*(1.16 if elite else 1.0)
+	modulate = Color.WHITE
+	show()
+	_enter(State.RISE,1.05 if kind==Kind.KING else 0.51)
+	_render()
+
+func release() -> void:
+	field.units.erase(self)
+	box.collision_layer = 0
+	vitals.health = 0
+	state = State.OUT
+	hide()
+
+func _enter(next: int, length := 0.0) -> void:
+	state = next
+	age = 0
+	duration = length
+
+func _damaged(_amount: float) -> void:
+	flash = 0.115
+
+func _die() -> void:
+	box.collision_layer = 0
+	field.units.erase(self)
+	_enter(State.FALL,1.2 if kind==Kind.KING else 0.42)
+	director.defeated(self)
+
+func stun(seconds: float) -> void:
+	if state in [State.OUT,State.FALL,State.RISE,State.SHIFT]:
+		return
+	_enter(State.STUN,minf(seconds,0.42 if kind==Kind.KING else 1.4))
+	cooldown = 0.22
+
+func tick(dt: float, visible_area: Rect2) -> void:
+	elapsed += dt
+	age += dt
+	flash = maxf(0,flash-dt)
+	if state==State.FALL:
+		if age>=duration:
+			release()
+			return
+		if kind==Kind.KING and int(age*10)!=int((age-dt)*10):
+			field.effects.burst(position+Vector2(randf_range(-24,24),randf_range(-48,0)),GOLD,12)
+		_render()
+		return
+	if state==State.RISE:
+		if age>=duration:
+			box.collision_layer = field.HOSTILE
+			field.units.append(self)
+			_enter(State.SEEK)
+		_render()
+		return
+	vitals.tick(dt)
+	cooldown = maxf(0,cooldown-dt)
+	var delta: Vector2 = field.hero.position-position
+	var dist := delta.length()
+	var face := delta.normalized() if dist>0.1 else Vector2.RIGHT
+	if kind==Kind.KING and state!=State.SHIFT and phase<2 and vitals.health/vitals.max_health<=[0.66,0.33][phase]:
+		phase += 1
+		pattern = 0
+		_enter(State.SHIFT,1.1)
+		vitals.invulnerable = duration
+		director.enrage(phase)
+	var velocity_now := Vector2.ZERO
+	match state:
+		State.SEEK:
+			if cooldown<=0 and (dist<=REACH[kind] or kind==Kind.KING):
+				_prepare(face)
+			else:
+				if (director.frame+index)%3==0 or age<0.03:
+					step = _pursue(face,dist)
+				velocity_now = step
+				sprite.flip_h = face.x<0
+		State.WIND:
+			if age>=duration:
+				_execute()
+		State.ATTACK:
+			if move==Move.CHARGE:
+				velocity_now = aim*350
+				if not charge_hit and dist<26:
+					_harm(13,145,aim)
+					charge_hit = true
+			if age>=duration:
+				_enter(State.REST,0.23)
+		State.STUN,State.REST,State.SHIFT:
+			if age>=duration:
+				_enter(State.SEEK)
+	var mass := 0.08 if kind==Kind.KING else (0.46 if kind==Kind.WARDEN or elite else 1.0)
+	velocity_now += box.take_motion(dt)*mass
+	if state==State.SEEK:
+		velocity_now += steer*mass
+		if dist<radius+10:
+			velocity_now -= face*48
+	var old := position
+	var limits: Rect2 = director.bounds.grow(-radius)
+	position = (position+velocity_now*dt).clamp(limits.position,limits.end)
+	walk_progress += old.distance_to(position)
+	if visible_area.has_point(position) or state==State.WIND or index%10==director.frame%10:
+		_render()
+
+func _pursue(face: Vector2, distance: float) -> Vector2:
+	var speed: float = SPEED[kind]*(1.18 if elite else 1.0)*(1.0+phase*0.17)
+	var advance := 1.0
+	var strafe := 0.0
+	match kind:
+		Kind.ARCHER,Kind.HEXER:
+			advance = clampf((distance-152)/39,-1.0,1.0)
+			strafe = 0.54*turn
+		Kind.HOUND:
+			strafe = turn*(0.48 if distance>75 else 0.83)
+			advance = 0.0 if distance<55 else 1.0
+		Kind.KING:
+			advance = clampf((distance-86)/35,-0.5,1.0)
+			strafe = sin(elapsed)*0.46
+		_:
+			advance = 1.0 if distance>REACH[kind]*0.64 else 0.0
+	return (face*advance+face.orthogonal()*strafe).limit_length()*speed
+
+func _prepare(face: Vector2) -> void:
+	aim = face
+	mark = field.hero.position
+	sprite.flip_h = face.x<0
+	move = kind
+	if kind==Kind.KING:
+		var cycle: Array = PATTERNS[phase]
+		move = cycle[pattern%cycle.size()]
+		pattern += 1
+	charge_hit = false
+	_enter(State.WIND,DELAY[move]*(1.0-0.09*phase))
+	if elite or kind==Kind.KING or kind==Kind.WARDEN:
+		field.sound.play(&"warning",0.58+phase*0.14)
+
+func _execute() -> void:
+	if kind==Kind.KING:
+		director.attacks[move] = director.attacks.get(move,0)+1
+	_enter(State.ATTACK,0.37 if move==Move.CHARGE else 0.28)
+	cooldown = COOLDOWN[kind]*(0.85 if elite else 1.0)*(1.0-0.12*phase)
+	var delta: Vector2 = field.hero.position-position
+	match move:
+		Move.CUT:
+			if delta.length()<=40 and aim.dot(delta.normalized())>0.12:
+				_harm(10,84,aim)
+			field.sound.play(&"sword",1.3)
+		Move.CHARGE:
+			field.sound.play(&"sword",0.78)
+		Move.SMASH:
+			var center := position+aim*28
+			if center.distance_to(field.hero.position)<46:
+				_harm(21,190,aim)
+			field.effects.wave(center,46,CRIMSON)
+			field.sound.play(&"break",0.72)
+		Move.SHOT:
+			_shoot(aim,12,240)
+			field.sound.play(&"bow",0.8)
+		Move.HEX:
+			director.rune(self,mark,38,0.46,15)
+			field.sound.play(&"staff",0.68)
+		Move.RING:
+			director.shock(self,position,phase)
+			field.sound.play(&"break",0.6)
+		Move.SALVO:
+			var count := 2+phase
+			for i in range(-count,count+1):
+				_shoot(aim.rotated(i*0.21),13,164+phase*25)
+			field.sound.play(&"staff",0.52)
+		Move.GRAVES:
+			for i in range(-1-phase,2+phase):
+				director.rune(self,mark+aim.orthogonal()*i*54,36,0.64+absf(i)*0.13,18)
+			field.sound.play(&"staff",0.82)
+		Move.CALL:
+			director.summon(phase)
+	if elite:
+		director.rune(self,position,57,0.82,14)
+
+func _harm(damage: int, push: float, direction: Vector2) -> void:
+	var hit := Strike.new(self,direction,damage*(1.35 if elite else 1.0),push)
+	field.hero.hurtbox.receive(hit)
+
+func _shoot(d: Vector2, damage: int, speed: float) -> void:
+	var hit := Strike.new(self,d,damage*(1.35 if elite else 1.0),85)
+	field.shoot(position,hit,field.PLAYER,speed,510,3 if kind==Kind.ARCHER else 0)
+
+func _render() -> void:
+	var t := clampf(age/maxf(0.01,duration),0,1)
+	var row := 0
+	var frame_id := int(elapsed*7)%8
+	var tint := Color.WHITE
+	match state:
+		State.SEEK:
+			if step.length_squared()>10:
+				row = 1
+				frame_id = int(walk_progress/3)%8
+		State.WIND:
+			row = 2
+			tint = Color(1.0+t,1.0-0.27*t,1.0-0.31*t)
+		State.ATTACK: row = 3
+		State.FALL:
+			row = 4
+			tint = Color(1.55,0.65,0.45,1.0-t)
+		State.RISE:
+			row = 5
+			tint = Color(0.75,1,1,t)
+		State.STUN: tint = Color("9edbff")
+		State.SHIFT: tint = Color(1.7,1.0+sin(age*12)*0.33,0.6)
+	if row>=2:
+		frame_id = mini(7,int(t*8))
+	sprite.frame = kind*48+row*8+frame_id
+	if flash>0 and not field.effects.reduced:
+		tint = Color(2.4,1.75,1.4,tint.a)
+	sprite.modulate = tint
+	queue_redraw()
+
+func _draw() -> void:
+	if state==State.OUT:
+		return
+	draw_set_transform(Vector2.ZERO,0,Vector2(1,0.35))
+	draw_circle(Vector2.ZERO,radius*1.35,Color("08071b94"))
+	draw_set_transform(Vector2.ZERO)
+	if state==State.FALL:
+		return
+	var t := clampf(age/maxf(0.01,duration),0,1)
+	if state==State.RISE or state==State.SHIFT:
+		draw_arc(Vector2.ZERO,radius+8+7*(1-t),0,TAU,32,CYAN if state==State.RISE else GOLD,2)
+		return
+	var y: float = -HEIGHT[kind]-(5 if elite else 0)
+	if kind!=Kind.KING and (elite or vitals.health<vitals.max_health):
+		draw_rect(Rect2(-14,y-3,28,5),Color("120e20"))
+		draw_rect(Rect2(-13,y-2,round(26*vitals.health/vitals.max_health),3),GOLD if elite else CRIMSON)
+	if elite:
+		draw_colored_polygon([Vector2(-6,y-11),Vector2(-3,y-8),Vector2(0,y-13),Vector2(3,y-8),Vector2(6,y-11),Vector2(4,y-5),Vector2(-4,y-5)],GOLD)
+		draw_arc(Vector2.ZERO,radius+4,0,TAU,32,Color("ffb448aa"))
+	if state==State.STUN:
+		for i in 3:
+			draw_circle(Vector2(cos(age*8+i*2)*9,y-4+sin(age*8+i*2)*3),1.6,CYAN)
+	if state!=State.WIND:
+		return
+	var c := Color(CRIMSON,0.52+0.48*t)
+	var origin := Vector2(0,-16)
+	match move:
+		Move.CUT:
+			draw_arc(Vector2.ZERO,39,aim.angle()-1.45,aim.angle()+1.45,20,c,2)
+		Move.CHARGE:
+			for s in [-1,1]:
+				var side: Vector2 = aim.orthogonal()*10*s
+				draw_line(side,side+aim*132,c,2)
+		Move.SMASH:
+			draw_circle(aim*28,46,Color("ed58312f"))
+			draw_arc(aim*28,46,0,TAU,32,c,2)
+		Move.SHOT,Move.SALVO:
+			var count := (2+phase) if move==Move.SALVO else 0
+			for i in range(-count,count+1):
+				draw_line(origin,origin+aim.rotated(i*0.21)*510,Color(c,0.5))
+		Move.HEX,Move.GRAVES:
+			draw_arc(mark-position,36,0,TAU,32,c,2)
+		Move.RING:
+			draw_arc(Vector2.ZERO,56-t*32,0,TAU,40,c,3)
+		Move.CALL:
+			draw_arc(Vector2.ZERO,40,age*4,age*4+5,32,CYAN,3)
+	draw_arc(origin,radius+3,-PI/2,-PI/2+TAU*t,24,c,2)

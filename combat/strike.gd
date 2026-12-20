@@ -1,6 +1,7 @@
 extends RefCounted
 
 var source: Node2D
+var incarnation := 0
 var direction: Vector2
 var damage: float
 var push: float
@@ -17,6 +18,7 @@ var struck := {}
 
 func _init(actor: Node2D, heading: Vector2, power: float, impulse: float) -> void:
 	source = actor
+	incarnation = actor.get_meta("incarnation",0)
 	direction = heading.normalized()
 	damage = power
 	push = impulse

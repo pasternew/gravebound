@@ -1,0 +1,128 @@
+extends "res://tests/character.gd"
+
+var encounter: Node
+var fighter: Node
+var visited := {}
+var saved := {}
+var path := [Vector2(212,0),Vector2(205,105),Vector2(-198,112),Vector2(-220,-104),Vector2(205,-109)]
+var waypoint := 0
+var action_names := ["move_up","move_down","move_left","move_right"]
+
+func move_to(way: Vector2) -> void:
+	var axes := [-way.y,way.y,-way.x,way.x]
+	for i in 4:
+		if axes[i]>8:
+			Input.action_press(action_names[i])
+		else:
+			Input.action_release(action_names[i])
+
+func pilot() -> void:
+	var delta: Vector2 = encounter.START+path[waypoint]-hero.position
+	if delta.length()<22:
+		waypoint = 1+waypoint%4
+	move_to(delta)
+	if fighter.phase==0:
+		var close := 0
+		for enemy in encounter.field.units:
+			if enemy.position.distance_to(hero.position)<76:
+				close += 1
+		var preferred := 2 if stats.mana>40 and close>=2 else 1
+		if fighter.weapon.style!=preferred:
+			Input.action_press("swap_ranged")
+		if close>=2 and preferred==2 and fighter.cooldowns[2]<=0:
+			Input.action_press("special")
+		elif close==1 and preferred==1 and stats.stamina>55 and fighter.cooldowns[1]<=0:
+			Input.action_press("special")
+	for hazard in encounter.hazards:
+		var dist: float = hero.position.distance_to(hazard.point)
+		if hazard.ring and absf(hazard.age/hazard.life*hazard.radius-dist)<26 and stats.stamina>30:
+			Input.action_press("roll")
+
+func observe() -> void:
+	var tag := ""
+	for enemy in encounter.field.units:
+		if not saved.has("wave_"+str(encounter.wave)) and encounter.field.units.size()>=4:
+			tag = "wave_"+str(encounter.wave)
+		if enemy.elite and not saved.has("elite") and enemy.state==enemy.State.WIND:
+			tag = "elite"
+		if enemy.kind==5:
+			var phase_tag := "phase_"+str(enemy.phase+1)
+			if enemy.state==enemy.State.WIND and enemy.age>0.42 and not saved.has(phase_tag):
+				tag = phase_tag
+			if enemy.state==enemy.State.WIND and enemy.move==enemy.Move.SALVO and enemy.age>0.4 and not saved.has("salvo"):
+				tag = "salvo"
+	for h in encounter.hazards:
+		if h.ring and h.age>0.57 and not saved.has("shock"):
+			tag = "shock"
+		if not h.ring and encounter.hazards.size()>2 and not saved.has("graves"):
+			tag = "graves"
+	if encounter.stage==encounter.Stage.FINALE and not saved.has("fall"):
+		tag = "fall"
+	if tag!="" and not saved.has(tag):
+		saved[tag] = true
+		await snap(tag)
+
+func run() -> void:
+	change_scene_to_file("res://game/main.tscn")
+	await scene_changed
+	world = current_scene.world
+	hero = world.player
+	stats = hero.vitals
+	fighter = hero.combat
+	encounter = world.run
+	encounter.rng.seed = 919
+	fighter.rng.seed = 249
+	isolate_combat()
+	for action in action_names+["pause","interact","sprint","roll","zoom_view"]:
+		Input.action_release(action)
+		InputMap.action_erase_events(action)
+	await ticks(92)
+	await snap("arrival")
+	Input.action_press("move_up")
+	await ticks(38)
+	Input.action_release("move_up")
+	await ticks(9)
+	expect(world.arch.nearby and world.arena.safe,"north gate reachable")
+	await snap("pass")
+	await press("interact")
+	await ticks(36)
+	expect(encounter.stage==encounter.Stage.BREAK and hero.enabled,"expedition begins")
+	await snap("necropolis")
+	await press("ranged")
+	await press("auto_aim")
+	expect(fighter.auto and fighter.weapon.style==1,"auto bow")
+	var peak := 0
+	var last_wave := 0
+	for i in 14400:
+		for key in ["swap_ranged","special","roll"]:
+			Input.action_release(key)
+		if encounter.stage==encounter.Stage.WON or encounter.stage==encounter.Stage.LOST:
+			break
+		if i%4==0:
+			pilot()
+			if video:
+				observe()
+		if encounter.wave!=last_wave:
+			print("Wave ",encounter.wave," t=",roundi(encounter.elapsed)," HP ",stats.health," kills ",encounter.kills)
+			last_wave = encounter.wave
+		for enemy in encounter.field.units:
+			visited[enemy.kind]=true
+			if enemy.kind==5:
+				peak = maxi(peak,enemy.phase)
+		await ticks(1)
+	move_to(Vector2.ZERO)
+	print("Result ",encounter.stage," t=",encounter.elapsed," HP ",stats.health," kills ",encounter.kills," elites ",encounter.elites," boss ",encounter.attacks," peak ",encounter.high_water)
+	expect(encounter.stage==encounter.Stage.WON,"victory by input only")
+	expect(encounter.elites>=3 and visited.size()==6 and peak==2,"elites, all kinds and phases")
+	expect(encounter.attacks.size()==4 and encounter.calls>0,"boss patterns")
+	expect(encounter.births>encounter.pool.size(),"pooled reuse")
+	await ticks(40)
+	await snap("result")
+	await press("interact")
+	await ticks(38)
+	expect(world.arena.safe and encounter.stage==encounter.Stage.OFF and hero.enabled and world.arena.units.size()==4,"back at refuge")
+	expect(not encounter.music.playing and encounter.hazards.is_empty(),"clean end")
+	world.arena.sound.silence()
+	OS.delay_msec(130)
+	print("Journey: ",checks," checks, ",failures," failures")
+	quit(1 if failures else 0)

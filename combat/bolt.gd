@@ -42,6 +42,9 @@ func advance(dt: float) -> void:
 		var target: Area2D = contact.collider
 		excluded.append(target.get_rid())
 		target.receive(hit)
+		# A lethal hit can end the run and retire the whole projectile pool.
+		if not hit:
+			return
 		if hit.splash>0:
 			arena.explode(hit,contact.position)
 			retire()
@@ -69,11 +72,11 @@ func _draw() -> void:
 	var dir: Vector2 = hit.direction
 	var n := dir.orthogonal()
 	var tip := Vector2(0,-16)
-	var color: Color = [Color("ff574a"),Color("ffcd75"),Color("62ffdc")][style]
+	var color: Color = [Color("ff574a"),Color("ffcd75"),Color("62ffdc"),Color("fc4d41")][style]
 	for i in trail.size():
 		var a := tip+trail[i]-global_position
 		draw_line(a,a+dir*6,Color(color,0.07*(i+1)),1+i/3.0)
-	if style == 1:
+	if style in [1,3]:
 		draw_line(tip,tip-dir*16,Color("341d2e"),3)
 		draw_line(tip,tip-dir*16,color)
 		draw_colored_polygon([tip+dir*2,tip-dir*4+n*2,tip-dir*4-n*2],Color("fff4d8"))

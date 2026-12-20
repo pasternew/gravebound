@@ -72,7 +72,7 @@ func run() -> void:
 	expect(field.safe and fighter.phase==P.READY and live_bolts()==0,"no combat at home")
 	incoming()
 	expect(stats.health==stats.max_health,"safe invulnerability")
-	reset_at(world.gate.position-Vector2(28,0))
+	reset_at(world.gate.position+Vector2(29,0))
 	await ticks(4)
 	await snap("gate")
 	await press("interact")
