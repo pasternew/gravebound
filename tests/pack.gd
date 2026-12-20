@@ -1,0 +1,247 @@
+extends "res://tests/character.gd"
+
+const DB = preload("res://items/catalog.gd")
+var bag
+var panel
+var director
+var loot
+
+func mouse(at: Vector2, down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = at
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = down
+	root.push_input(event,true)
+
+func drag(a: int,b: int) -> void:
+	mouse(panel.rects[a].get_center(),true)
+	var motion := InputEventMouseMotion.new()
+	motion.position = panel.rects[b].get_center()
+	root.push_input(motion,true)
+	mouse(motion.position,false)
+
+func click(at: Vector2) -> void:
+	mouse(at,true)
+	mouse(at,false)
+
+func type_key(code: Key, character := 0) -> void:
+	for down in [true,false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.unicode = character
+		event.pressed = down
+		Input.parse_input_event(event)
+		await ticks(2)
+
+func test_menu() -> void:
+	await ticks(55)
+	expect(paused and scene.title.visible and not scene.started,"main menu")
+	await snap("title")
+	click(Vector2(160,218))
+	expect(scene.title.page==1,"controls")
+	await snap("bindings")
+	await press("pause")
+	click(Vector2(140,257))
+	expect(scene.title.page==2,"settings")
+	await snap("options")
+	click(Vector2(265,119))
+	expect(scene.title.volume==9 and AudioServer.get_bus_volume_db(0)<0,"game volume")
+	click(Vector2(370,119))
+	click(Vector2(302,203))
+	expect(world.arena.effects.reduced,"less motion")
+	click(Vector2(302,203))
+	click(Vector2(306,244))
+	click(Vector2(120,294))
+	expect(scene.title.page==3,"exit confirmation")
+	click(Vector2(288,191))
+	click(Vector2(150,185))
+	await ticks(5)
+	expect(not paused and scene.started and hero.enabled,"play")
+	await press("chat")
+	await ticks(4)
+	var journal = scene.journal
+	expect(journal.visible and paused and journal.editor.has_focus(),"text focus")
+	for line in ["Привет, Страж!","/stats","/loot","/help"]:
+		journal.editor.text = line
+		await press("chat")
+		await ticks(2)
+	expect(journal.history.size()==4 and journal.lines.size()>=7 and journal.editor.text.is_empty(),"commands")
+	await snap("chat")
+	await type_key(KEY_T,"е".unicode_at(0))
+	await type_key(KEY_ENTER)
+	await type_key(KEY_W,"ц".unicode_at(0))
+	await type_key(KEY_ENTER)
+	expect(journal.history.slice(-2)==["е","ц"] and journal.editor.has_focus(),"Cyrillic and continuous typing")
+	await type_key(KEY_UP)
+	expect(journal.editor.text=="ц","history recall")
+	await press("pause")
+	await ticks(5)
+	expect(not paused and not journal.visible and not hero.combat.auto,"close chat")
+	await press("pause")
+	await ticks(3)
+	click(Vector2(140,257))
+	if video:
+		var previous := root.mode
+		click(Vector2(301,160))
+		await ticks(10)
+		expect(root.mode==Window.MODE_FULLSCREEN,"fullscreen on")
+		click(Vector2(301,160))
+		await ticks(10)
+		expect(root.mode==previous,"window restored")
+	await press("pause")
+	await ticks(3)
+	await press("pause")
+	await ticks(5)
+
+func test_gear() -> void:
+	expect(DB.ITEMS.size()==28,"database")
+	var icons := {}
+	for key in DB.ITEMS:
+		var item = DB.ITEMS[key]
+		expect(item.id==key and not icons.has(item.icon),"identity "+key)
+		icons[item.icon] = true
+	await press("inventory")
+	await ticks(4)
+	expect(paused and panel.visible,"tab")
+	await snap("backpack")
+	var button := InputEventJoypadButton.new()
+	button.pressed = true
+	button.button_index = JOY_BUTTON_DPAD_RIGHT
+	root.push_input(button,true)
+	expect(panel.selected==1,"inventory controller navigation")
+	drag(0,33)
+	expect(bag.cells[0]=="hood" and bag.cells[33]=="","reject incompatible slot")
+	drag(0,30)
+	expect(bag.cells[30]=="hood" and stats.max_mana==112,"drag to equip")
+	drag(1,2)
+	expect(bag.cells[2]=="linen" and bag.cells[1]=="pants","swap")
+	drag(6,42)
+	expect(bag.cells[42]=="blue" and bag.cells[43]=="heal","reassign shortcuts")
+	for id in ["cloak","mail","boots","gloves","mask","ring","sabre","longbow","wand","helm","amulet","crown","mantle","tunic","shard","bone","dust"]:
+		expect(bag.add(id),"add "+id)
+	for id in ["pants","linen","pack","mail","cloak","gloves","mask","ring","sabre","longbow","boots"]:
+		drag(bag.cells.find(id),30+DB.ITEMS[id].slot)
+	expect(stats.max_health==132 and stats.max_stamina==122 and hero.hurtbox.armor==2,"gear defense")
+	expect(bag.bonus("speed")==14 and bag.bonus("crit")==9 and bag.bonus("radius")==36,"stacking")
+	expect(hero.combat.weapon.damage==30 and hero.combat.KIT[0].damage==24,"weapon instance")
+	hero.combat.equip(1)
+	expect(hero.combat.weapon.reach==455 and hero.combat.weapon.critical>0.28,"bow")
+	expect(hero.combat._strike(Vector2.RIGHT).damage>=39,"ranged scaling")
+	expect(bag.activate(bag.cells.find("wand")) and hero.combat.weapon.style==2 and hero.combat.weapon.damage==39,"swap staff")
+	expect(bag.activate(41) and hero.combat.weapon.damage==31,"unequip staff")
+	drag(bag.cells.find("longbow"),41)
+	for i in 12:
+		expect(bag.cells[30+i]!="","occupied slot "+str(i))
+	var idx: int = bag.cells.find("crown")
+	click(panel.rects[idx].get_center())
+	await snap("loadout")
+	expect(bag.activate(idx) and bag.bonus("drain")==2 and stats.max_mana==128,"mythic power")
+	var base: int = bag.total("dust")
+	panel.selected = bag.cells.find("hood")
+	panel.dismantle()
+	expect(bag.total("dust")==base,"confirmation")
+	panel.dismantle()
+	expect(bag.total("dust")==base+1 and not bag.total("hood"),"salvage")
+	drag(43,1)
+	expect(not bag.cells[43] and bag.total("heal")==2,"shortcut removal")
+	drag(bag.cells.find("heal"),43)
+	await press("inventory")
+	await ticks(5)
+	expect(not paused and not panel.visible,"tab resumes")
+	stats.health = 42
+	await press("quick_1")
+	expect(stats.health==77 and bag.total("heal")==1,"number key consumes")
+	stats.mana = 1
+	expect(not bag.use("blue"),"cooldown")
+	await ticks(115)
+	expect(bag.use("blue") and stats.mana>50,"mana potion")
+	await ticks(115)
+	stats.stamina = 10
+	expect(bag.use("green") and stats.stamina==75,"stamina potion")
+	await ticks(115)
+	expect(bag.use("elixir") and stats.health==stats.max_health and stats.health==132,"elixir capped by gear")
+	await ticks(115)
+	stats.health = stats.max_health
+	expect(not bag.use("heal") and bag.total("heal")==1,"no waste")
+
+func test_loot() -> void:
+	for i in 6:
+		expect(loot.tier(loot.ODDS[i]-1)==i and not loot.tiers[i].is_empty(),"odds "+str(i))
+	loot.rng.seed = 123
+	director.rng.seed = 129
+	world.travel(false,true)
+	director.delay = 500
+	director.hud.hide()
+	stats.health = 50
+	var mon = director.spawn(director.K.BONE,hero.position+Vector2(133,0),true)
+	await ticks(34)
+	director.defeated(mon)
+	expect(stats.health==52 and loot.ground.size()>=2,"elite loot and crown")
+	mon.release()
+	loot.place_chest()
+	reset_at(director.START+Vector2(-38,6))
+	await ticks(3)
+	await snap("chest")
+	await press("inventory")
+	var frozen: float = director.elapsed
+	drag(0,3)
+	await ticks(12)
+	expect(paused and frozen==director.elapsed and hero.combat.phase==0,"drag freezes combat")
+	await press("inventory")
+	await ticks(4)
+	expect(hero.combat.phase==0 and not paused,"no attack on resume")
+	await press("interact")
+	await ticks(2)
+	expect(loot.opened and loot.ground.size()>=6,"open chest")
+	var dropped: int = loot.ground.size()
+	await press("interact")
+	expect(dropped==loot.ground.size(),"once only")
+	await snap("treasure")
+	await ticks(48)
+	expect(bag.gold>=20 and bag.total("heal")==2,"pickup")
+	var saved: int = bag.total("bone")
+	bag.collect("bone",4)
+	bag.settle(false)
+	bag.collect("bone",5)
+	bag.settle(true)
+	expect(bag.total("bone")==saved+6,"death protects checkpoint")
+	while bag.empty()>=0:
+		bag.add("boots")
+	var count: int = bag.total("crown")
+	bag.collect("crown",1)
+	expect(bag.reserve.has("crown"),"overflow")
+	bag.salvage(bag.cells.find("boots"))
+	bag.retrieve()
+	expect(bag.total("crown")==count+1 and not bag.reserve.has("crown"),"retrieve")
+	loot.dry = 2
+	loot.rare = false
+	loot.ground.clear()
+	var king = director.spawn(director.K.KING,hero.position+Vector2(151,0))
+	loot.drop(king)
+	expect(DB.ITEMS[loot.ground[0].id].rarity>=3,"pity")
+	var before: int = bag.gold
+	loot.victory()
+	expect(bag.gold==before+65 and loot.ground.is_empty() and loot.dry==0,"victory collection")
+	world.travel(true)
+	expect(bag.gold>0 and bag.cells[30]=="crown" and loot.chest==Vector2.ZERO,"home")
+
+func run() -> void:
+	change_scene_to_file("res://game/main.tscn")
+	await scene_changed
+	scene = current_scene
+	world = scene.world
+	hero = world.player
+	stats = hero.vitals
+	bag = hero.bag
+	panel = scene.pack
+	director = world.run
+	loot = director.loot
+	isolate_combat()
+	await test_menu()
+	await test_gear()
+	await test_loot()
+	world.arena.sound.silence()
+	OS.delay_msec(130)
+	print("Inventory: ",checks," checks, ",failures," failures")
+	quit(1 if failures else 0)

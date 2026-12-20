@@ -11,6 +11,12 @@ static func install() -> void:
 		"swap_ranged":[KEY_X,JOY_BUTTON_DPAD_UP],
 		"auto_aim":[KEY_T,JOY_BUTTON_DPAD_DOWN],
 		"reduce_fx":[KEY_F8],
+		"quick_0":[KEY_3],
+		"quick_1":[KEY_4],
+		"quick_2":[KEY_5],
+		"quick_3":[KEY_6],
+		"inventory":[KEY_TAB,JOY_BUTTON_BACK],
+		"chat":[KEY_ENTER],
 	}
 	for action in layout:
 		if InputMap.has_action(action):

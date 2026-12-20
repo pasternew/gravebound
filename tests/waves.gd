@@ -78,6 +78,7 @@ func run() -> void:
 	for action in ["move_up","move_left","move_down","move_right","pause","roll","interact","zoom_view","sprint"]:
 		Input.action_release(action)
 		InputMap.action_erase_events(action)
+	current_scene.play()
 	await ticks(92)
 	await enter()
 	for point in [director.bounds.position+Vector2(10,10),director.bounds.end-Vector2(10,10),hero_start]:
@@ -163,8 +164,15 @@ func run() -> void:
 	expect(hero.position.x<hero_start.x-87 and stats.health==stats.max_health,"roll into oncoming ring")
 	await enter()
 	director.shock(current,hero_start-Vector2(90,0),0)
-	await ticks(62)
+	await ticks(100)
 	expect(stats.health==stats.max_health-21,"shock contacts once")
+	for phase in 3:
+		await enter()
+		var radius := 150+phase*18
+		director.shock(current,hero_start+Vector2(radius+1,0),phase)
+		expect(director.hazards[0].radius==radius,"reduced ring radius")
+		await ticks(100)
+		expect(stats.health==stats.max_health,"safe beyond telegraph")
 	await patterns()
 	await enter()
 	director.wave = 4

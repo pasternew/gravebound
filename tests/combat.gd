@@ -66,6 +66,7 @@ func run() -> void:
 		InputMap.action_erase_events(action)
 	physics_frame.connect(_physics_process_mouse)
 	pin_mouse = true
+	scene.play()
 	await ticks(90)
 	await press("strike")
 	await ticks(18)

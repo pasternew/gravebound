@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "mantle"
+title = "Крылья пепла"
+slot = 2
+rarity = 4
+icon = 16
+bonuses = {"speed":12,"radius":46,"crit":6,"energy":20}
+style = -1

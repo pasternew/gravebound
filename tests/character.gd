@@ -65,6 +65,7 @@ func run() -> void:
 	hero = world.player
 	stats = hero.vitals
 	isolate_combat()
+	scene.play()
 	await ticks(92)
 	expect(world.arena.safe and hero.position==world.HAVEN,"safe start")
 	await snap("haven")

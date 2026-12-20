@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "blue"
+title = "Лунная роса"
+slot = -1
+rarity = 0
+icon = 21
+bonuses = {"focus":50}
+style = -1

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ring"
+title = "Печать восхода"
+slot = 9
+rarity = 2
+icon = 9
+bonuses = {"hp":14,"power":6,"mana":8}
+style = -1

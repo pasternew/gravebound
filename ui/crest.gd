@@ -16,13 +16,17 @@ const GOLD := Color("e4ac67")
 const IVORY := Color("fff2cb")
 const BRONZE := Color("805040")
 var elapsed := 0.0
+var emblem_only := false
 
 func _process(delta: float) -> void:
+	if not visible:
+		return
 	elapsed += delta
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(-320,-180,640,360), Color("080912"))
+	if not emblem_only:
+		draw_rect(Rect2(-320,-180,640,360), Color("080912"))
 	for i in range(96,0,-1):
 		draw_circle(Vector2(0,-16), i, Color(0.12,0.58,0.7,0.0025))
 	for i in 60:

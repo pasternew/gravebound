@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "mask"
+title = "Лик бездны"
+slot = 7
+rarity = 3
+icon = 7
+bonuses = {"power":11,"crit":5,"hp":-10}
+style = -1

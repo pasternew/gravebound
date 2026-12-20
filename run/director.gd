@@ -44,6 +44,7 @@ var rng := RandomNumberGenerator.new()
 var original_zoom := Vector2.ONE
 var pending_win := false
 var music := AudioStreamPlayer.new()
+var loot := preload("res://items/loot.gd").new()
 
 func setup(court: Node, overlay: Node) -> void:
 	world = court
@@ -55,6 +56,8 @@ func setup(court: Node, overlay: Node) -> void:
 	add_child(music)
 	music.volume_db = -14
 	music.stream = preload("res://run/dirge.gd").compose()
+	loot.run = self
+	add_child(loot)
 	for i in LIMIT:
 		var enemy := Enemy.new()
 		world.get_node("Actors").add_child(enemy)
@@ -62,6 +65,7 @@ func setup(court: Node, overlay: Node) -> void:
 		pool.append(enemy)
 
 func begin() -> void:
+	loot.begin()
 	stage = Stage.BREAK
 	wave = 0
 	frame = 0
@@ -86,6 +90,7 @@ func begin() -> void:
 func finish() -> void:
 	if stage==Stage.OFF:
 		return
+	loot.reset()
 	stage = Stage.OFF
 	music.stop()
 	field.camera.zoom = original_zoom
@@ -102,6 +107,7 @@ func lose() -> void:
 	if stage in [Stage.OFF,Stage.LOST,Stage.WON]:
 		return
 	stage = Stage.LOST
+	field.hero.bag.settle(true)
 	_end_screen()
 
 func _end_screen() -> void:
@@ -125,6 +131,7 @@ func _physics_process(dt: float) -> void:
 	if pending_win:
 		pending_win = false
 		stage = Stage.FINALE
+		loot.victory()
 		delay = 1.45
 		field.clear()
 		hazards.clear()
@@ -136,6 +143,8 @@ func _physics_process(dt: float) -> void:
 		queue_redraw()
 	if field.freeze>0:
 		return
+	if stage!=Stage.FINALE:
+		loot.tick(dt)
 	delay -= dt
 	frame += 1
 	if stage==Stage.FINALE:
@@ -170,6 +179,8 @@ func _physics_process(dt: float) -> void:
 		hud.queue_redraw()
 
 func heal_between() -> void:
+	if wave==2:
+		loot.place_chest()
 	field.clear()
 	hazards.clear()
 	queue_redraw()
@@ -281,6 +292,8 @@ func defeated(actor: CharacterBody2D) -> void:
 	if actor.elite:
 		elites += 1
 	if not actor.summoned:
+		loot.drop(actor)
+		field.hero.vitals.heal(field.hero.bag.bonus("drain"))
 		field.hero.gain_xp(100 if actor.kind==K.KING else (28 if actor.elite else 9))
 	if actor.kind==K.KING:
 		pending_win = true
@@ -306,8 +319,11 @@ func rune(source: Node, point: Vector2, radius: float, wait: float, damage: int)
 	hazards.append({"source":source,"generation":source.generation,"point":point,"radius":radius,"life":wait,"age":0.0,"damage":damage,"ring":false})
 	queue_redraw()
 
+func ring_radius(phase: int) -> int:
+	return 150+phase*18
+
 func shock(source: Node, point: Vector2, phase: int) -> void:
-	hazards.append({"source":source,"generation":source.generation,"point":point,"radius":260+phase*44,"life":1.55,"age":0.0,"damage":21,"ring":true,"spent":false})
+	hazards.append({"source":source,"generation":source.generation,"point":point,"radius":ring_radius(phase),"life":1.55,"age":0.0,"damage":21,"ring":true,"spent":false})
 	queue_redraw()
 
 func _tick_hazards(dt: float) -> void:
@@ -320,7 +336,7 @@ func _tick_hazards(dt: float) -> void:
 		var delta: Vector2 = field.hero.position-h.point
 		var contact: bool = delta.length()<=h.radius and fraction>=1
 		if h.ring:
-			contact = not h.spent and absf(delta.length()-fraction*h.radius)<=12
+			contact = not h.spent and delta.length()<=h.radius and absf(delta.length()-fraction*h.radius)<=10
 		if contact:
 			h.spent = true
 			var dir := delta.normalized() if delta else Vector2.DOWN
@@ -342,6 +358,7 @@ func _draw() -> void:
 		var point: Vector2 = h.point
 		var radius: float = h.radius
 		if h.ring:
+			draw_arc(point,radius,0,TAU,96,Color("ffb05470"))
 			var r := maxf(2,radius*t)
 			draw_arc(point,r,0,TAU,88,Color("f8443f62"),13)
 			draw_arc(point,r,0,TAU,88,Color("ffb054"),3)

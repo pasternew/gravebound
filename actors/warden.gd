@@ -19,6 +19,7 @@ var roll_buffer := 0.0
 var trail_time := 0.0
 var enabled := true
 var combat := preload("res://combat/fighter.gd").new()
+var bag := preload("res://items/inventory.gd").new()
 var weapon_view := preload("res://actors/weapon_view.gd").new()
 var hurtbox: Area2D
 var level := 1
@@ -31,6 +32,7 @@ func arm(field: Node) -> void:
 	combat.setup(self,field)
 	hurtbox = field.attach(self,true)
 	hurtbox.fighter = combat
+	bag.setup(self)
 	weapon_view.hero = self
 	weapon_view.fighter = combat
 	add_child(weapon_view)
@@ -60,6 +62,10 @@ func _physics_process(dt: float) -> void:
 			roll_buffer = 0.14
 		return
 	vitals.tick(dt)
+	bag.lock = maxf(0,bag.lock-dt)
+	for slot in 4:
+		if Input.is_action_just_pressed("quick_"+str(slot)):
+			bag.use(bag.cells[bag.QUICK+slot])
 	hit_time = maxf(0,hit_time-dt)
 	roll_delay = maxf(0.0,roll_delay-dt)
 	roll_buffer = maxf(0.0,roll_buffer-dt)
@@ -86,7 +92,7 @@ func _physics_process(dt: float) -> void:
 		velocity = Pose.heading(facing) * ROLL_DISTANCE * (_curve(t1)-_curve(t0)) / dt
 	else:
 		running = wish != Vector2.ZERO and combat.phase==combat.Phase.READY and Input.is_action_pressed("sprint") and not vitals.exhausted and vitals.stamina >= 19.0*dt
-		var goal := wish * (SPRINT if running else WALK)*combat.pace()
+		var goal := wish * (SPRINT if running else WALK)*combat.pace()*(1.0+bag.bonus("speed")*0.01)
 		velocity = velocity.move_toward(goal,(1290 if wish else 1640)*dt)
 		if wish:
 			facing = direction

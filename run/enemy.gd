@@ -353,6 +353,7 @@ func _draw() -> void:
 		Move.HEX,Move.GRAVES:
 			draw_arc(mark-position,36,0,TAU,32,c,2)
 		Move.RING:
+			draw_arc(Vector2.ZERO,director.ring_radius(phase),0,TAU,96,Color(CRIMSON,0.65),2)
 			draw_arc(Vector2.ZERO,56-t*32,0,TAU,40,c,3)
 		Move.CALL:
 			draw_arc(Vector2.ZERO,40,age*4,age*4+5,32,CYAN,3)

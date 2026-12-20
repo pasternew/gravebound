@@ -131,16 +131,3 @@ func _draw() -> void:
 	draw_rect(Rect2(51,52,hero.xp,2),Color("d9a1ff"))
 	_portrait()
 	_loadout()
-	if paused:
-		draw_rect(Rect2(0,0,640,360),Color("060813b9"))
-		_caption("ПАУЗА    ·    Esc   Продолжить",180)
-
-func _caption(text: String,y: int) -> void:
-	var font := ThemeDB.fallback_font
-	var w := ceili(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x)
-	var left := 320-floori(w*0.5)
-	draw_rect(Rect2(left-14,y-14,w+28,27),Color("0c0c1bef"))
-	for side in [-1,1]:
-		draw_line(Vector2(left-10,y+side*12),Vector2(left+w+10,y+side*12),RIM)
-		draw_rect(Rect2(320+side*(floori(w*0.5)+13)-1,y-2,3,3),LIGHT)
-	draw_string(font,Vector2(left,y+4),text,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("ffe6af"))

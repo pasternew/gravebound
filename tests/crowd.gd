@@ -11,7 +11,8 @@ func run() -> void:
 		if not action.begins_with("ui_"):
 			Input.action_release(action)
 			InputMap.action_erase_events(action)
-	while not current_scene.started:
+	current_scene.play()
+	while paused:
 		await process_frame
 	var run_state: Node = court.run
 	court.travel(false,true)

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "gloves"
+title = "Перчатки охоты"
+slot = 6
+rarity = 1
+icon = 6
+bonuses = {"crit":4,"power":3}
+style = -1

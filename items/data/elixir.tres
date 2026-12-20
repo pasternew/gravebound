@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "elixir"
+title = "Эликсир зари"
+slot = -1
+rarity = 2
+icon = 23
+bonuses = {"health":58,"focus":60,"vigor":60}
+style = -1

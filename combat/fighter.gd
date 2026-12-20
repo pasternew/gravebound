@@ -10,6 +10,7 @@ var hero: CharacterBody2D
 var field: Node
 var stats: Node
 var weapon: Weapon = KIT[0]
+var loadout := KIT.duplicate()
 var secondary := 1
 var phase := Phase.READY
 var elapsed := 0.0
@@ -68,7 +69,7 @@ func equip(slot: int) -> void:
 		return
 	if slot>0:
 		secondary = slot
-	equip_resource(KIT[slot])
+	equip_resource(loadout[slot])
 
 func equip_resource(item: Weapon) -> void:
 	if phase!=Phase.READY or not item:
@@ -250,7 +251,7 @@ func _release() -> void:
 			packet = null
 
 func _strike(dir: Vector2):
-	var bonus := 1.0+charge*1.15
+	var bonus: float = (1.0+charge*1.15)*(1.0+hero.bag.bonus("power")*0.01)
 	if counter:
 		bonus *= 1.75
 	if rush:
@@ -261,7 +262,7 @@ func _strike(dir: Vector2):
 	if finisher:
 		bonus *= 1.55
 	var hit := Strike.new(hero,dir,weapon.damage*bonus,weapon.push*(1.7 if heavy or finisher else 1))
-	hit.critical = counter or rng.randf()<weapon.critical
+	hit.critical = counter or rng.randf()<weapon.critical+hero.bag.bonus("crit")*0.01
 	hit.heavy = heavy or finisher
 	if hit.critical:
 		hit.damage *= weapon.multiplier

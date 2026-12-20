@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "tunic"
+title = "Камзол мага"
+slot = 1
+rarity = 2
+icon = 17
+bonuses = {"mana":28,"power":4}
+style = -1

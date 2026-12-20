@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "helm"
+title = "Шлем полководца"
+slot = 0
+rarity = 3
+icon = 13
+bonuses = {"hp":22,"armor":2,"power":6}
+style = -1

@@ -1,0 +1,157 @@
+extends Node2D
+
+const DB = preload("res://items/catalog.gd")
+# Thresholds per ten thousand equipment rolls, independent of the drop chance.
+const ODDS := [5000,8000,9400,9900,9990,10000]
+var run: Node
+var bag
+var rng := RandomNumberGenerator.new()
+var tiers := [[],[],[],[],[],[]]
+var ground: Array[Dictionary] = []
+var chest := Vector2.ZERO
+var opened := false
+var near := false
+var time := 0.0
+var dry := 0
+var rare := false
+var trophy := ""
+var starting_gold := 0
+
+func _ready() -> void:
+	bag = run.field.hero.bag
+	for gear in DB.ITEMS.values():
+		if gear.slot>=0:
+			tiers[gear.rarity].append(gear.id)
+
+func reset() -> void:
+	ground.clear()
+	chest = Vector2.ZERO
+	opened = false
+	near = false
+	bag.unsecured.clear()
+	queue_redraw()
+
+func begin() -> void:
+	reset()
+	rare = false
+	trophy = ""
+	starting_gold = bag.gold
+	time = 0
+
+func tier(roll: int) -> int:
+	for i in ODDS.size():
+		if roll<ODDS[i]:
+			return i
+	return ODDS.size()-1
+
+func equipment(floor_rank := 0, rolls := 1) -> String:
+	var rank := floor_rank
+	var extra: int = bag.bonus("luck")
+	for i in rolls:
+		rank = maxi(rank,tier(rng.randi_range(0,9999)))
+	if rng.randi_range(0,99)<extra:
+		rank = mini(rank+1,5)
+	rare = rare or rank>=3
+	var group: Array = tiers[rank]
+	return group[rng.randi_range(0,group.size()-1)]
+
+func place_chest() -> void:
+	chest = run.START
+	run.field.sound.play(&"level",0.76)
+	queue_redraw()
+
+func scatter(id: String, point: Vector2, amount := 1) -> void:
+	var area: Rect2 = run.bounds.grow(-13)
+	point = (point+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(6,23)).clamp(area.position,area.end)
+	ground.append({"id":id,"pos":point,"age":0.0,"amount":amount})
+	queue_redraw()
+
+func drop(actor: Node) -> void:
+	var point: Vector2 = actor.position
+	if actor.kind==run.K.KING:
+		trophy = equipment(3 if dry>=2 and not rare else 2,4)
+		scatter(trophy,point)
+		scatter("gold",point,65)
+		scatter("shard",point,4)
+		return
+	var chance: float = minf(0.55,(0.12+bag.bonus("luck")*0.006)*run.difficulty)
+	if actor.elite or rng.randf()<chance:
+		scatter(equipment(1,2) if actor.elite else equipment(),point)
+	if actor.elite:
+		scatter("shard",point,2)
+	elif rng.randf()<0.28:
+		scatter("bone",point)
+	elif rng.randf()<0.22:
+		scatter(["heal","blue","green"][rng.randi_range(0,2)],point)
+	if rng.randf()<0.5:
+		scatter("gold",point,rng.randi_range(1,5))
+
+func open() -> void:
+	if not chest or opened or not near:
+		return
+	opened = true
+	near = false
+	bag.settle(false)
+	for id in [equipment(1,2),"heal","elixir","gold"]:
+		scatter(id,chest,20 if id=="gold" else 1)
+	run.field.effects.wave(chest,60,run.field.GOLD)
+	run.field.sound.play(&"level")
+	bag.notice.emit("Материалы защищены",2)
+
+func grab(d: Dictionary) -> void:
+	bag.collect(d.id,d.amount)
+	var item: Resource = DB.ITEMS[d.id]
+	if item.slot>=0 and item.rarity>=2:
+		run.field.effects.wave(run.field.hero.position,30,DB.COLORS[item.rarity])
+		run.field.sound.play(&"parry",1.3)
+
+func victory() -> void:
+	for d in ground:
+		grab(d)
+	ground.clear()
+	dry = 0 if rare else dry+1
+	bag.settle(false)
+	near = false
+	queue_redraw()
+
+func tick(dt: float) -> void:
+	if ground.is_empty() and not chest:
+		return
+	time += dt
+	var hero: Vector2 = run.field.hero.position
+	near = chest!=Vector2.ZERO and not opened and hero.distance_to(chest)<=48
+	if near and Input.is_action_just_pressed("interact"):
+		open()
+	for i in range(ground.size()-1,-1,-1):
+		var d := ground[i]
+		d.age += dt
+		if d.age<0.24:
+			continue
+		var distance := hero.distance_to(d.pos)
+		if distance<16:
+			grab(d)
+			ground.remove_at(i)
+		elif distance<=63+bag.bonus("radius"):
+			d.pos = d.pos.move_toward(hero,dt*300)
+	queue_redraw()
+
+func _draw() -> void:
+	if chest:
+		DB.icon(self,29 if opened else 28,chest-Vector2(0,12))
+		if near:
+			var at := chest-Vector2(31,39)
+			draw_string_outline(ThemeDB.fallback_font,at,"E   Сундук",0,-1,11,4,Color("14101d"))
+			draw_string(ThemeDB.fallback_font,at,"E   Сундук",0,-1,11,Color("ffdf91"))
+		elif not opened:
+			for i in 7:
+				draw_rect(Rect2(chest+Vector2(i*17%29-14,-19-fposmod(time*18+i*9,22)),Vector2(2,2)),Color("ffcb58"))
+	for d in ground:
+		var item: Resource = DB.ITEMS[d.id]
+		var point: Vector2 = d.pos.round()
+		var tint: Color = DB.COLORS[item.rarity]
+		var lift := sin(minf(1,d.age/0.24)*PI)*16+sin(d.age*4)*1.5
+		draw_circle(point,6,Color("120f2488"))
+		if item.slot>=0:
+			draw_line(point,point-Vector2(0,31),Color(tint,0.42),3)
+			draw_arc(point,7,0,TAU,16,tint)
+		DB.icon(self,item.icon,point-Vector2(0,9+lift),22 if item.slot>=0 else 16)
