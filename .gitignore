@@ -3,7 +3,8 @@
 .export/
 build/
 dist/
-captures/
+captures/*
+!captures/.gdignore
 *.log
 *.tmp
 *.pck

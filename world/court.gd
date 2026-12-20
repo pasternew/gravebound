@@ -1,0 +1,170 @@
+extends Node2D
+
+const EXTENT := Vector2i(1024,640)
+const SHRINES := [Vector2(385,262),Vector2(639,262)]
+const THORNS := [Vector2(330,402),Vector2(694,402),Vector2(512,153)]
+const PROPS := [
+	preload("res://art/prop0.png"),preload("res://art/prop1.png"),
+	preload("res://art/prop2.png"),preload("res://art/prop3.png"),
+	preload("res://art/prop4.png"),preload("res://art/prop5.png")
+]
+const FOOTPRINTS := [Vector2(30,10),Vector2(34,14),Vector2(18,10),Vector2(33,18),Vector2(33,18),Vector2(62,19)]
+@onready var player := $Actors/Warden
+@onready var camera := $Camera
+var glow: Texture2D
+var lights: Array[Sprite2D] = []
+var occluders: Array[Sprite2D] = []
+var clock := 0.0
+var near_shrine := false
+
+func _ready() -> void:
+	camera.track(player,EXTENT)
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0,0.12,0.48,1.0])
+	gradient.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0.62),Color(1,1,1,0.17),Color(1,1,1,0)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5,0.5)
+	texture.fill_to = Vector2(1,0.5)
+	texture.width = 192
+	texture.height = 192
+	glow = texture
+	_solid(Vector2(512,68),Vector2(1024,40))
+	_solid(Vector2(512,570),Vector2(1024,40))
+	_solid(Vector2(69,320),Vector2(40,640))
+	_solid(Vector2(955,320),Vector2(40,640))
+	for point in SHRINES:
+		_prop(1,point)
+	for point in THORNS:
+		_light(point,Color("fb194d"),0.54,0.44)
+	for point in [Vector2(385,407),Vector2(639,407),Vector2(185,202),Vector2(842,192),
+			Vector2(506,514),Vector2(511,109),Vector2(143,449),Vector2(869,455)]:
+		_prop(2,point)
+	for point in [Vector2(311,223),Vector2(274,247),Vector2(746,260),Vector2(690,202),
+			Vector2(467,121),Vector2(551,119),Vector2(174,282),Vector2(828,371),
+			Vector2(206,507),Vector2(257,533),Vector2(768,514),Vector2(800,492),
+			Vector2(347,489),Vector2(681,478),Vector2(400,137),Vector2(604,148)]:
+		_prop(0,point)
+	for point in [Vector2(291,365),Vector2(733,356),Vector2(177,152),
+			Vector2(816,132),Vector2(360,523),Vector2(665,523)]:
+		_prop(5,point)
+	for point in [Vector2(141,126),Vector2(224,207),Vector2(289,164),Vector2(138,355),
+			Vector2(236,463),Vector2(307,544),Vector2(446,555),Vector2(906,513)]:
+		_prop(3,point)
+	for point in [Vector2(865,149),Vector2(760,178),Vector2(806,228),Vector2(900,307),
+			Vector2(780,465),Vector2(737,546),Vector2(572,557),Vector2(156,522)]:
+		_prop(4,point)
+	_light(Vector2(512,310),Color("3095c7"),1.9,0.27)
+	player.vitals.died.connect(_return_to_seal)
+
+func _solid(pos: Vector2, dimensions: Vector2) -> void:
+	var shape := RectangleShape2D.new()
+	shape.size = dimensions
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	collider.position = pos
+	$Walls.add_child(collider)
+
+func _prop(kind: int, pos: Vector2) -> void:
+	var size: Vector2 = FOOTPRINTS[kind]
+	_solid(pos-Vector2(0,size.y*0.25),size)
+	var sprite := Sprite2D.new()
+	sprite.texture = PROPS[kind]
+	sprite.position = pos
+	sprite.offset = Vector2(0,-60)
+	$Actors.add_child(sprite)
+	occluders.append(sprite)
+	var shadow := Sprite2D.new()
+	shadow.texture = glow
+	shadow.position = pos
+	shadow.scale = Vector2(size.x/65.0,0.18)
+	shadow.modulate = Color(0.01,0.016,0.067,0.98)
+	$Shadows.add_child(shadow)
+	if kind == 2:
+		_light(pos-Vector2(0,35),Color("ff782a"),1.24,0.76)
+		_light(pos-Vector2(0,35),Color("ffbb50"),0.28,0.6)
+	elif kind == 1:
+		_light(pos-Vector2(0,66),Color("26f4c9"),1.1,0.62)
+		_light(pos-Vector2(0,8),Color("23bbaa"),0.7,0.36)
+
+func _light(pos: Vector2, tint: Color, radius: float, intensity: float) -> void:
+	var sprite := Sprite2D.new()
+	sprite.texture = glow
+	sprite.position = pos
+	sprite.scale = Vector2.ONE*radius
+	sprite.modulate = Color(tint,intensity)
+	sprite.set_meta("energy",intensity)
+	sprite.material = $Lights.material
+	$Lights.add_child(sprite)
+	lights.append(sprite)
+
+func _process(dt: float) -> void:
+	clock += dt
+	for i in lights.size():
+		var lamp := lights[i]
+		var t := clock + lamp.position.x
+		lamp.modulate.a = lamp.get_meta("energy")*(0.95+0.07*sin(t*4.2)+0.04*sin(t*13))
+	for sprite in occluders:
+		var rel: Vector2 = player.position-sprite.position
+		var kind := PROPS.find(sprite.texture)
+		var behind: bool = rel.y < 0 and rel.y > -[39,82,57,139,139,28][kind]
+		var overlap: bool = absf(rel.x)<([23,24,15,73,73,38][kind])
+		sprite.modulate.a = move_toward(sprite.modulate.a,0.34 if behind and overlap else 1.0,dt*7)
+	$Air.queue_redraw()
+
+func _physics_process(_dt: float) -> void:
+	if not player.enabled:
+		return
+	near_shrine = false
+	for pos in SHRINES:
+		if player.position.distance_squared_to(pos) < 48*48:
+			near_shrine = true
+			if Input.is_action_just_pressed("interact") and player.vitals.health < player.vitals.max_health:
+				if player.vitals.spend_mana(25):
+					player.vitals.heal(35)
+					var light: AnimatedSprite2D = player.view
+					light.modulate = Color(0.4,2,1.35)
+					light.create_tween().tween_property(light,"modulate",Color.WHITE,0.35)
+	for pos in THORNS:
+		var delta: Vector2 = player.position-pos
+		if Vector2(delta.x,delta.y*1.6).length_squared() < 22*22:
+			player.vitals.hurt(14)
+
+func _return_to_seal() -> void:
+	player.enabled = false
+	var fade := create_tween()
+	fade.tween_property(self,"modulate",Color.BLACK,0.45)
+	fade.tween_callback(get_tree().reload_current_scene)
+
+func _draw() -> void:
+	for center in THORNS:
+		for i in range(-13,14):
+			var w := roundi(sqrt(1.0-i*i/180.0)*22)
+			draw_rect(Rect2(center+Vector2(-w,i),Vector2(2*w,1)),Color("1b0c23"))
+		for i in 48:
+			var a := i*TAU/48
+			var q: Vector2 = center+Vector2(cos(a)*22,sin(a)*13).round()
+			draw_rect(Rect2(q,Vector2(2,1)),Color("e63652"))
+		for j in 3:
+			for i in 5-j%2:
+				var q: Vector2 = center+Vector2((i-2)*8+j%2*4,(j-1)*6)
+				var peak := q+Vector2(i-2,-6-(i*7+j*3)%6)
+				draw_colored_polygon([q+Vector2(-4,1),peak,q+Vector2(4,1),q+Vector2(0,3)],Color("4b122f"))
+				draw_colored_polygon([q+Vector2(-3,0),peak,q+Vector2(0,2)],Color("ae1b40"))
+				draw_line(q+Vector2(-2,-2),peak,Color("f13d54"))
+				draw_rect(Rect2(peak,Vector2(1,2)),Color("ffc57a"))
+
+func _on_air_draw() -> void:
+	for i in 220:
+		var t := clock*(0.35+i%7*0.07)
+		var x := fposmod(i*173+sin(i+t)*10,1024)
+		var y := fposmod(i*i*23-i*7-t*(3+i%9),640)
+		var color := Color("71ffd8") if i%4 else Color("ffc477")
+		color.a = 0.5+0.48*sin(t*3+i)
+		$Air.draw_rect(Rect2(round(x),round(y),1+i%2,1),color)
+	for i in 41:
+		var x := fposmod(i*271+sin(i+clock)*8+clock*9,1024)
+		var y := fposmod(i*139+clock*(12+i%8),640)
+		var pos := Vector2(x,y).round()
+		$Air.draw_line(pos,pos+Vector2(3,round(2*cos(i+clock*3))),Color("bc3652"),2)

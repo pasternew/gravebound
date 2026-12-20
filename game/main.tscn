@@ -1,8 +1,21 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
 [ext_resource path="res://ui/crest.gd" type="Script" id="1"]
+[ext_resource path="res://world/court.tscn" type="PackedScene" id="2"]
+[ext_resource path="res://game/main.gd" type="Script" id="3"]
+[ext_resource path="res://ui/vitals.gd" type="Script" id="4"]
 
 [node name="Gravebound" type="Node"]
+process_mode = 3
+script = ExtResource("3")
+
+[node name="Court" parent="." instance=ExtResource("2")]
+process_mode = 1
+
+[node name="Interface" type="CanvasLayer" parent="."]
+
+[node name="Vitals" type="Node2D" parent="Interface"]
+script = ExtResource("4")
 
 [node name="Intro" type="CanvasLayer" parent="."]
 layer = 10
