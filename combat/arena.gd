@@ -107,8 +107,7 @@ func clear() -> void:
 	hero.combat.forms.clear()
 	for bolt in pool:
 		bolt.retire()
-	effects.items.clear()
-	effects.queue_redraw()
+	effects.clear()
 	freeze = 0
 	shake = 0
 	camera.offset = Vector2.ZERO

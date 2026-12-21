@@ -161,11 +161,14 @@ func tick(dt: float, visible_area: Rect2) -> void:
 			_enter(State.SEEK)
 		_render()
 		return
-	vitals.tick(dt)
-	box.conditions.tick(dt,box)
+	if vitals.invulnerable>0 or vitals.mana<vitals.max_mana or vitals.stamina<vitals.max_stamina or vitals.exhausted or vitals.rest_delay>0:
+		vitals.tick(dt)
+	var affected := not box.conditions.effects.is_empty()
+	if affected or box.conditions.control_lock>0:
+		box.conditions.tick(dt,box)
 	if state==State.FALL:
 		return
-	if state!=State.SHIFT:
+	if affected and state!=State.SHIFT:
 		if box.conditions.has("freeze") or box.conditions.has("fear") or (state!=State.STUN and box.conditions.has("stun")):
 			age -= dt
 			if box.conditions.has("fear"):
@@ -210,8 +213,10 @@ func tick(dt: float, visible_area: Rect2) -> void:
 			if age>=duration:
 				_enter(State.SEEK)
 	var mass := 0.08 if kind==Kind.KING else (0.46 if kind==Kind.WARDEN or elite else 1.0)
-	velocity_now *= box.conditions.pace()
-	velocity_now += box.take_motion(dt)*mass
+	if affected:
+		velocity_now *= box.conditions.pace()
+	if box.broken>0 or not box.impulse.is_zero_approx():
+		velocity_now += box.take_motion(dt)*mass
 	if state==State.SEEK:
 		velocity_now += steer*mass
 		if dist<radius+10:
@@ -279,7 +284,7 @@ func _execute() -> void:
 			_shoot(aim,12,240)
 			field.sound.play(&"bow",0.8)
 		Move.HEX:
-			director.rune(self,mark,38,0.46,15)
+			director.rune(self,mark,38,0.46,15,&"curse")
 			field.sound.play(&"staff",0.68)
 		Move.RING:
 			director.shock(self,position,phase)

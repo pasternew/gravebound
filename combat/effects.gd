@@ -2,6 +2,14 @@ extends Node2D
 
 var items: Array[Dictionary] = []
 var reduced := false
+const PARTICLE_BUDGET := 200
+const DETAILED_WAVES := 5
+var particles := 0
+
+func clear() -> void:
+	items.clear()
+	particles = 0
+	queue_redraw()
 
 func bolt(a: Vector2,b: Vector2,tint: Color) -> void:
 	var points := PackedVector2Array()
@@ -14,9 +22,13 @@ func bolt(a: Vector2,b: Vector2,tint: Color) -> void:
 	queue_redraw()
 
 func burst(at: Vector2, color: Color, count: int) -> void:
-	queue_redraw()
 	if reduced:
 		count = 2
+	count = mini(count,PARTICLE_BUDGET-particles)
+	if count<=0:
+		return
+	particles += count
+	queue_redraw()
 	for i in count:
 		var v := Vector2.from_angle(randf()*TAU)*randf_range(42,138)
 		items.append({"p":at+Vector2(0,-16),"v":v,"color":color,"age":0.0,"life":randf_range(0.13,0.3),"type":0})
@@ -39,10 +51,13 @@ func advance(dt: float) -> void:
 		if effect.type==0:
 			effect.v.y += 230*dt
 		if effect.age>=effect.life:
+			if effect.type==0:
+				particles -= 1
 			items.remove_at(i)
 	queue_redraw()
 
 func _draw() -> void:
+	var detailed := 0
 	for item in items:
 		var t: float = item.age/item.life
 		var color := Color(item.color,minf(1,2.1*(1-t)))
@@ -63,13 +78,21 @@ func _draw() -> void:
 				var radius: float = maxf(2,item.radius*(1-pow(1-t,3)))
 				draw_arc(p,radius,0,TAU,48,color,2 if not reduced else 1)
 				draw_arc(p,radius*0.85,0,TAU,48,Color(color,color.a*0.4))
-				if item.radius>38 and not reduced:
+				if item.radius>38 and not reduced and detailed<DETAILED_WAVES:
+					detailed += 1
+					var lines := PackedVector2Array()
+					var branches := PackedVector2Array()
 					for i in 12:
 						var axis := Vector2.from_angle(i*TAU/12+t*0.34)
 						var cross := axis.orthogonal()
 						var tip := p+axis*radius
 						var tail := p+axis*radius*0.68
-						draw_line(tip,tail,Color(color,color.a*0.55),2)
+						lines.append(tip)
+						lines.append(tail)
 						for side in [-1,1]:
-							draw_line(tip,tip-axis*6+side*cross*5,color)
-							draw_line(tail,tail+axis*5+side*cross*3,color)
+							branches.append(tip)
+							branches.append(tip-axis*6+side*cross*5)
+							branches.append(tail)
+							branches.append(tail+axis*5+side*cross*3)
+					draw_multiline(lines,Color(color,color.a*0.55),2)
+					draw_multiline(branches,color,1)

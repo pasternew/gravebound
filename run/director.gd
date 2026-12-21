@@ -170,6 +170,7 @@ func _physics_process(dt: float) -> void:
 	if dense:
 		_crowd_spacing()
 	elif frame%3==0:
+		dense_frame = -10
 		_separate()
 	if stage==Stage.BREAK and delay<=0:
 		_next_wave()
@@ -387,8 +388,8 @@ func summon(phase: int) -> void:
 		spawn(K.HOUND if i==3 else K.BONE,_spawn_point(),false,true)
 	field.sound.play(&"gate",0.67)
 
-func rune(source: Node, point: Vector2, radius: float, wait: float, damage: int) -> void:
-	hazards.append({"source":source,"generation":source.generation,"point":point,"radius":radius,"life":wait,"age":0.0,"damage":damage,"ring":false})
+func rune(source: Node, point: Vector2, radius: float, wait: float, damage: int, status := &"weak") -> void:
+	hazards.append({"source":source,"generation":source.generation,"point":point,"radius":radius,"life":wait,"age":0.0,"damage":damage,"ring":false,"status":status})
 	queue_redraw()
 
 func ring_radius(phase: int) -> int:
@@ -415,7 +416,7 @@ func _tick_hazards(dt: float) -> void:
 			var packet := Strike.new(h.source,dir,h.damage,150)
 			packet.incarnation = h.generation
 			if not h.ring:
-				packet.status = &"curse" if h.damage==15 else &"weak"
+				packet.status = h.status
 				packet.duration = 2.8
 			field.hero.hurtbox.receive(packet)
 			if stage==Stage.LOST:
@@ -482,6 +483,7 @@ func _draw() -> void:
 			draw_circle(point,radius,Color("ee183242"))
 			draw_arc(point,radius,0,TAU,36,Color("ff543b"),2)
 			draw_arc(point,maxf(1,radius*(1-t)),0,TAU,36,Color("ffe284"),2)
-			for i in 5:
-				var a := i*TAU/5.0+t
-				draw_line(point+Vector2.from_angle(a)*radius,point+Vector2.from_angle(a+2.51)*radius,Color("ef4154aa"))
+			var star := PackedVector2Array()
+			for i in 6:
+				star.append(point+Vector2.from_angle(i*2*TAU/5+t)*radius)
+			draw_polyline(star,Color("ef4154aa"),1)

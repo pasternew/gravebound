@@ -56,6 +56,15 @@ func run() -> void:
 	expect(not box.receive(Hit.new(hero,Vector2.RIGHT,20,0)),"immune")
 	world.travel(true)
 	expect(c.effects.is_empty(),"travel clears")
+	var fx: Node = world.arena.effects
+	fx.reduced = false
+	fx.burst(hero.position,Color.WHITE,1000)
+	expect(fx.particles==200 and fx.items.size()==200,"visual work bounded")
+	fx.advance(0.35)
+	expect(fx.particles==0 and fx.items.is_empty(),"reclaim budget")
+	fx.burst(hero.position,Color.WHITE,8)
+	world.arena.clear()
+	expect(fx.particles==0 and fx.items.is_empty(),"reset particles")
 	world.arena.sound.silence()
 	OS.delay_msec(120)
 	print("Conditions: ",checks," checks, ",failures," failures")
