@@ -104,6 +104,7 @@ func stop(duration: float) -> void:
 		shake = 0.13
 
 func clear() -> void:
+	hero.combat.forms.clear()
 	for bolt in pool:
 		bolt.retire()
 	effects.items.clear()

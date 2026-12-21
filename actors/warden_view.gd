@@ -22,6 +22,12 @@ func _ready() -> void:
 		part.region = Rect2((i%8)*96,floori(i/8.0)*96,96,96)
 		frames.add_frame(&"combat",part)
 	sprite_frames = frames
+	frames.add_animation(&"arsenal")
+	for i in 352:
+		var part := AtlasTexture.new()
+		part.atlas = preload("res://art/arsenal_poses.png")
+		part.region = Rect2((i%8)*64,(i/8)*64,64,64)
+		frames.add_frame(&"arsenal",part)
 	centered = false
 	offset = -Pose.PIVOT
 	update_pose(M.IDLE,2,0,0,0)
@@ -44,6 +50,12 @@ func update_pose(next: int, direction: int, dt: float, distance: float, roll_fra
 	frame = row*Pose.DIRECTIONS + heading
 
 func show_action(row: int, direction: int) -> void:
+	var kind: int = get_parent().combat.weapon.kind
+	if kind not in [0,18,23] and (row<44 or row>=50):
+		animation = &"arsenal"
+		offset = -Pose.PIVOT
+		frame = (row if row<44 else 36+row%8)*8+direction
+		return
 	animation = &"combat"
 	offset = -Pose.PIVOT-Vector2(16,16)
 	frame = row*8+direction

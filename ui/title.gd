@@ -6,7 +6,8 @@ const HOME := ["Играть","Управление","Настройки","Вы�
 const SETTINGS := ["Громкость","Экран","Эффекты","Назад"]
 const TIPS := [
 	["WASD  /  ↑↓←→","Движение"],["Shift  /  Пробел","Бег  /  перекат"],["ЛКМ  /  ПКМ","Удар  /  особый приём"],["Ctrl","Блок и парирование"],
-	["1  /  2  /  X","Меч  /  дальнее  /  смена"],["T  /  Z","Автобой  /  масштаб"],["E","Ворота и сундук"],["Tab  /  3–6","Рюкзак  /  зелья"],["Enter","Чат и команды"],["Esc","Пауза  /  назад"]
+	["V  /  держать ЛКМ","Тяжёлый  /  заряд"],["1  /  2  /  X","Ближнее  /  дальнее  /  смена"],["T  /  Z","Автобой  /  масштаб"],["E","Ворота и сундук"],
+	["Tab  /  3–6","Рюкзак  /  зелья"],["B в рюкзаке","Кузница"],["P  /  K","Герой и оружие  /  навыки"],["Q  R  F  C","Активные умения"],["Enter  /  Esc","Чат  /  пауза"]
 ]
 var page := 0
 var active := 0
@@ -72,6 +73,8 @@ func choose(i: int, step := 1) -> void:
 				3: open()
 		3:
 			if i==1:
+				if game.profile.enabled:
+					game.profile.save()
 				get_tree().quit()
 			else:
 				open()
@@ -117,17 +120,19 @@ func _draw() -> void:
 	if page==1:
 		middle("Управление",320,52,16,GOLD)
 		for j in TIPS.size():
-			label(TIPS[j][0],166,82+j*22,12,JADE)
-			label(TIPS[j][1],288,82+j*22,12,CREAM)
+			label(TIPS[j][0],166,78+j*17,12,JADE)
+			label(TIPS[j][1],288,78+j*17,12,CREAM)
 	elif page==2:
 		middle("Настройки",320,92,16,GOLD)
 	elif page==3:
 		middle("Выйти из игры?",320,99,16,GOLD)
-		middle("Вещи и уровень текущей сессии",320,127,12,CREAM,308)
-		middle("будут потеряны.",320,144,12,CREAM,308)
+		middle("Следующий вход — в убежище.",320,127,12,CREAM,308)
+		middle("Временные дары исчезнут.",320,144,12,CREAM,308)
+	if game.profile.warning:
+		middle(game.profile.warning,320,345,12,RED,500)
 	for i in rows().size():
 		var txt: String = rows()[i]
-		if page==0 and i==0 and game.started:
+		if page==0 and i==0 and (game.started or game.profile.sequence>0):
 			txt = "Продолжить"
 		if page==2 and i<3:
 			var value: String = [str(volume*10)+" %","Полный" if get_window().mode==Window.MODE_FULLSCREEN else "Окно","Снижены" if game.world.arena.effects.reduced else "Полные"][i]

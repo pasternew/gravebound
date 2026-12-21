@@ -20,6 +20,11 @@ var trail_time := 0.0
 var enabled := true
 var combat := preload("res://combat/fighter.gd").new()
 var bag := preload("res://items/inventory.gd").new()
+var tree := preload("res://progression/tree.gd").new()
+var draft := preload("res://progression/draft.gd").new()
+var career := preload("res://progression/career.gd").new()
+var spells := preload("res://combat/spells.gd").new()
+var regen_time := 0.0
 var weapon_view := preload("res://actors/weapon_view.gd").new()
 var hurtbox: Area2D
 var level := 1
@@ -28,28 +33,39 @@ var hit_time := 0.0
 signal progress_changed
 
 func bonus(key: String) -> int:
-	return bag.bonus(key)
+	var value: int = career.bonuses.get(key,0)
+	if key in ["power","haste"] and hurtbox and hurtbox.conditions.has("fury"):
+		value += 25
+	if key in ["cost","cdr","haste","speed","luck"]:
+		return mini(60,value)
+	return value
+
+func recalculate() -> void:
+	career.recalculate()
+
+func mastery(kind: int) -> int:
+	return career.mastery(kind)
 
 func arm(field: Node) -> void:
 	add_child(combat)
 	combat.setup(self,field)
 	hurtbox = field.attach(self,true)
 	hurtbox.fighter = combat
+	tree.setup(self)
+	career.setup(self)
+	tree.changed.connect(recalculate)
+	draft.changed.connect(recalculate)
+	hurtbox.weapon_contact.connect(career.train_weapon)
 	bag.setup(self)
+	field.add_child(spells)
+	spells.setup(self)
+	recalculate()
 	weapon_view.hero = self
 	weapon_view.fighter = combat
 	add_child(weapon_view)
 
 func gain_xp(amount: int) -> void:
-	xp += amount
-	while xp>=100:
-		xp -= 100
-		level += 1
-		vitals.max_health += 5
-		vitals.heal(5)
-		combat.field.sound.play(&"level")
-		combat.field.effects.wave(position,48,combat.field.GOLD)
-	progress_changed.emit()
+	career.award(amount)
 
 func _ready() -> void:
 	vitals.damaged.connect(_on_damage)
@@ -66,6 +82,10 @@ func _physics_process(dt: float) -> void:
 		return
 	vitals.tick(dt)
 	hurtbox.conditions.tick(dt,hurtbox)
+	regen_time += dt
+	if regen_time>=1:
+		regen_time -= 1
+		vitals.heal(bonus("regen"))
 	if vitals.health<=0:
 		return
 	bag.lock = maxf(0,bag.lock-dt)
@@ -78,8 +98,9 @@ func _physics_process(dt: float) -> void:
 	var wish := Input.get_vector("move_left","move_right","move_up","move_down")
 	var direction := Pose.direction(wish) if wish else facing
 	if Input.is_action_just_pressed("roll"):
-		roll_buffer = 0.1
-	if roll_buffer > 0 and roll_delay <= 0 and combat.can_roll() and vitals.spend_stamina(ROLL_COST,0.62):
+		roll_buffer = 0.14
+	var prepared := spells.cast_pose<=spells.CAST_TIME-spells.RELEASE
+	if roll_buffer > 0 and prepared and roll_delay <= 0 and combat.can_roll() and vitals.spend_stamina(ROLL_COST,0.62):
 		combat.cancel_for_roll()
 		state = M.ROLL
 		facing = direction
@@ -88,7 +109,8 @@ func _physics_process(dt: float) -> void:
 		trail_time = 0
 		roll_delay = 0.55
 		vitals.invulnerable = maxf(vitals.invulnerable,0.235)
-	combat.tick(dt,state==M.ROLL)
+	spells.tick(dt)
+	combat.tick(dt,state==M.ROLL or spells.cast_pose>0)
 	var running := false
 	if state == M.ROLL:
 		# Integrate the speed curve over the tick to preserve distance.
@@ -121,6 +143,8 @@ func _physics_process(dt: float) -> void:
 	var pose := combat.pose_index()
 	if state!=M.ROLL and pose>=0:
 		view.show_action(pose,Pose.direction(combat.direction))
+	elif state!=M.ROLL and spells.cast_pose>0:
+		view.show_action(24+clampi(int((spells.CAST_TIME-spells.cast_pose)*12/spells.CAST_TIME),0,11),Pose.direction(combat.direction))
 	elif state!=M.ROLL and hit_time>0:
 		view.show_action(44+clampi(int((0.24-hit_time)*25),0,5),facing)
 	if state == M.ROLL:
@@ -136,6 +160,8 @@ func _curve(t: float) -> float:
 	return t + 0.46*sin(PI*t)/PI
 
 func _on_damage(_amount: float) -> void:
+	if bonus("fury")>0:
+		hurtbox.conditions.apply("fury",bonus("fury"))
 	hit_time = 0.24
 	if combat.field and combat.field.effects.reduced:
 		return

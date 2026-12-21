@@ -73,7 +73,7 @@ func _down() -> void:
 	box.collision_layer = 0
 	field.effects.burst(position,field.GOLD,19)
 	field.sound.play(&"break")
-	field.hero.gain_xp(25)
+	field.hero.career.train(field.units.find(self))
 
 func restore() -> void:
 	box.conditions.clear()

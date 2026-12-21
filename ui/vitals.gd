@@ -88,7 +88,7 @@ func _loadout() -> void:
 		_badge(p,17,17,BASE)
 		_badge(p,16,16,LIGHT if selected else RIM)
 		_badge(p,14,14,Color("372337") if selected else BASE)
-		draw_texture_rect_region(WEAPONS,Rect2(p-Vector2(16,16),Vector2(32,32)),Rect2(style*32,0,32,32))
+		preload("res://combat/arsenal.gd").icon(self,combat.loadout[style].kind,p,26)
 		if selected:
 			var ready: float = 1.0-combat.cooldowns[style]/combat.weapon.cooldown
 			draw_rect(Rect2(p.x-10,40,round(20*ready),2),Color("68ffda"))
@@ -128,6 +128,7 @@ func _draw() -> void:
 					draw_rect(Rect2(57+col,y+row,1,1),palette[2 if row<2 else 1])
 	draw_rect(Rect2(46,50,109,6),BASE)
 	draw_rect(Rect2(50,51,103,4),Color("412a49"))
-	draw_rect(Rect2(51,52,hero.xp,2),Color("d9a1ff"))
+	var progress: float = 1.0 if hero.level==100 else float(hero.xp)/hero.career.required(hero.level)
+	draw_rect(Rect2(51,52,round(progress*100),2),Color("d9a1ff"))
 	_portrait()
 	_loadout()

@@ -72,6 +72,7 @@ func run() -> void:
 	encounter = world.run
 	encounter.rng.seed = 919
 	fighter.rng.seed = 249
+	hero.draft.rng.seed = 18
 	isolate_combat()
 	for action in action_names+["pause","interact","sprint","roll","zoom_view"]:
 		Input.action_release(action)
@@ -95,6 +96,15 @@ func run() -> void:
 	var peak := 0
 	var last_wave := 0
 	for i in 14400:
+		if current_scene.choices.visible:
+			if not saved.has("cards"):
+				saved.cards = true
+				await snap("cards")
+			keyboard(KEY_1,true)
+			await ticks(1)
+			keyboard(KEY_1,false)
+			await ticks(2)
+			continue
 		for key in ["swap_ranged","special","roll"]:
 			Input.action_release(key)
 		if encounter.stage==encounter.Stage.WON or encounter.stage==encounter.Stage.LOST:
@@ -114,6 +124,7 @@ func run() -> void:
 	move_to(Vector2.ZERO)
 	print("Result ",encounter.stage," t=",encounter.elapsed," HP ",stats.health," kills ",encounter.kills," elites ",encounter.elites," boss ",encounter.attacks," peak ",encounter.high_water)
 	expect(encounter.stage==encounter.Stage.WON,"victory by input only")
+	expect(saved.has("cards") and hero.draft.level==1 and hero.draft.ranks.is_empty(),"orbs collected, selected, reset")
 	expect(encounter.elites>=3 and visited.size()==6 and peak==2,"elites, all kinds and phases")
 	expect(encounter.attacks.size()==4 and encounter.calls>0,"boss patterns")
 	expect(encounter.births>encounter.pool.size(),"pooled reuse")

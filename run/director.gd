@@ -39,6 +39,8 @@ var high_water := 0
 var calls := 0
 var attacks := {}
 var hazards: Array[Dictionary] = []
+var orbs: Array[Dictionary] = []
+var xp_remainder := 0
 var cells := {}
 var rng := RandomNumberGenerator.new()
 var original_zoom := Vector2.ONE
@@ -65,6 +67,7 @@ func setup(court: Node, overlay: Node) -> void:
 		pool.append(enemy)
 
 func begin() -> void:
+	_clear_draft()
 	loot.begin()
 	stage = Stage.BREAK
 	wave = 0
@@ -91,6 +94,7 @@ func finish() -> void:
 	if stage==Stage.OFF:
 		return
 	loot.reset()
+	_clear_draft()
 	stage = Stage.OFF
 	music.stop()
 	field.camera.zoom = original_zoom
@@ -111,6 +115,7 @@ func lose() -> void:
 	_end_screen()
 
 func _end_screen() -> void:
+	_clear_draft()
 	music.stop()
 	field.clear()
 	hazards.clear()
@@ -131,6 +136,7 @@ func _physics_process(dt: float) -> void:
 	if pending_win:
 		pending_win = false
 		stage = Stage.FINALE
+		field.hero.spells.clear()
 		loot.victory()
 		delay = 1.45
 		field.clear()
@@ -145,6 +151,7 @@ func _physics_process(dt: float) -> void:
 		return
 	if stage!=Stage.FINALE:
 		loot.tick(dt)
+		_gather(dt)
 	delay -= dt
 	frame += 1
 	if stage==Stage.FINALE:
@@ -157,7 +164,10 @@ func _physics_process(dt: float) -> void:
 		return
 	elapsed += dt
 	_count()
-	if frame%3==0:
+	var dense: bool = field.units.size()>100
+	if dense:
+		_crowd_spacing()
+	elif frame%3==0:
 		_separate()
 	if stage==Stage.BREAK and delay<=0:
 		_next_wave()
@@ -171,7 +181,15 @@ func _physics_process(dt: float) -> void:
 	var visible_area := Rect2(field.camera.get_screen_center_position()-Vector2(370,270),Vector2(740,540))
 	for enemy in pool:
 		if enemy.state!=Enemy.State.OUT:
-			enemy.tick(dt,visible_area)
+			# Integrate the elapsed time at 20 Hz for dense mobs. Keep charging
+			# hounds, boss, and incapacitated actors on normal physics ticks.
+			enemy.accumulated += dt
+			if dense and (enemy.index+frame)%3 and enemy.kind!=K.KING:
+				if enemy.state in [Enemy.State.SEEK,Enemy.State.WIND,Enemy.State.REST] or (enemy.state==Enemy.State.ATTACK and enemy.kind!=K.HOUND):
+					continue
+			var step: float = enemy.accumulated
+			enemy.accumulated = 0.0
+			enemy.tick(step,visible_area)
 		if stage==Stage.LOST:
 			return
 	_tick_hazards(dt)
@@ -202,6 +220,9 @@ func _cap() -> int:
 
 func _next_wave() -> void:
 	wave += 1
+	var shield: int = field.hero.bonus("barrier")
+	if shield>0:
+		field.hero.hurtbox.conditions.apply("shield",180,shield)
 	spawned = 0
 	delay = 0
 	if wave<=DECKS.size():
@@ -287,14 +308,57 @@ func _separate() -> void:
 						force += delta.normalized()*(min_d-delta.length())*5
 		unit.steer = force.limit_length(75)
 
+# Spread dense steering queries over six updates (10 Hz per actor). A packed
+# cell samples a rotating subset instead of scanning the same crowd per actor.
+func _crowd_spacing() -> void:
+	cells.clear()
+	for unit in field.units:
+		var key := Vector2i(unit.position/28)
+		if not cells.has(key):
+			cells[key] = []
+		cells[key].append(unit)
+	for idx in range(frame%6,field.units.size(),6):
+		var unit: Node2D = field.units[idx]
+		var at := unit.position
+		var key := Vector2i(at/28)
+		var force := Vector2.ZERO
+		var base: float = unit.radius+4
+		for dx in range(-1,2):
+			for dy in range(-1,2):
+				var bin := key+Vector2i(dx,dy)
+				if not cells.has(bin):
+					continue
+				var near: Array = cells[bin]
+				var offset := (idx+frame/6)%near.size()
+				for k in mini(near.size(),2):
+					var other: Node2D = near[(offset+k)%near.size()]
+					if other==unit:
+						continue
+					var delta := at-other.position
+					var radius: float = base+other.radius
+					var length_sq := delta.length_squared()
+					if length_sq<radius*radius:
+						force += delta*(radius/sqrt(maxf(0.01,length_sq))-1.0)*5
+		unit.steer = force.limit_length(75)
+
 func defeated(actor: CharacterBody2D) -> void:
 	kills += 1
 	if actor.elite:
 		elites += 1
 	if not actor.summoned:
 		loot.drop(actor)
-		field.hero.vitals.heal(field.hero.bag.bonus("drain"))
+		if actor.kind!=K.KING:
+			orbs.append({"pos":actor.position,"xp":12 if actor.elite else 5,"chase":false})
+			if field.hero.bonus("raise")>0:
+				field.hero.spells.summon(actor.position,1)
+		field.hero.vitals.heal(field.hero.bonus("drain"))
 		field.hero.gain_xp(100 if actor.kind==K.KING else (28 if actor.elite else 9))
+		if actor.kind==K.BONE:
+			field.hero.career.contract(0)
+		if actor.elite:
+			field.hero.career.contract(1)
+		if actor.kind==K.KING:
+			field.hero.career.contract(2)
 	if actor.kind==K.KING:
 		pending_win = true
 		field.hero.vitals.invulnerable = 2
@@ -352,7 +416,44 @@ func _tick_hazards(dt: float) -> void:
 			hazards.remove_at(i)
 	queue_redraw()
 
+func _clear_draft() -> void:
+	orbs.clear()
+	xp_remainder = 0
+	field.hero.spells.clear()
+	field.hero.draft.reset()
+	queue_redraw()
+
+func _gather(dt: float) -> void:
+	if orbs.is_empty():
+		return
+	var hero: Node2D = field.hero
+	var reach: float = 86+hero.bonus("radius")
+	for i in range(orbs.size()-1,-1,-1):
+		var orb := orbs[i]
+		if stage==Stage.BREAK or hero.position.distance_to(orb.pos)<=reach:
+			orb.chase = true
+		if not orb.chase:
+			continue
+		orb.pos = orb.pos.move_toward(hero.position,dt*365)
+		if hero.position.distance_to(orb.pos)<10:
+			orbs.remove_at(i)
+			var pending: int = hero.draft.pending
+			var scaled: int = orb.xp*(100+hero.bonus("experience"))+xp_remainder
+			hero.draft.gain(scaled/100)
+			xp_remainder = scaled%100
+			field.effects.burst(hero.position,Color("c097ff"),4)
+			if pending!=hero.draft.pending:
+				field.sound.play(&"level",1.24)
+	queue_redraw()
+
 func _draw() -> void:
+	for orb in orbs:
+		var p: Vector2 = orb.pos.round()+Vector2(0,-6+roundf(sin(elapsed*5+orb.pos.x)*2))
+		var r := 5 if orb.xp>5 else 3
+		draw_circle(p,r+5,Color("9758ff30"))
+		draw_circle(p,r+2,Color("ab75ff60"))
+		draw_colored_polygon([p+Vector2.UP*(r+2),p+Vector2.RIGHT*r,p+Vector2.DOWN*(r+2),p+Vector2.LEFT*r],Color("c696ff"))
+		draw_line(p+Vector2.UP*r,p+Vector2.LEFT*(r-1),Color.WHITE,2)
 	for h in hazards:
 		var t: float = h.age/h.life
 		var point: Vector2 = h.point

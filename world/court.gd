@@ -129,6 +129,8 @@ func travel(to_haven: bool, expedition := false) -> void:
 	arena.clear()
 	arena.safe = to_haven
 	player.combat.reset()
+	player.spells.clear()
+	player.spells.cooldowns.fill(0)
 	player.velocity = Vector2.ZERO
 	player.hurtbox.impulse = Vector2.ZERO
 	player.hurtbox.conditions.clear()

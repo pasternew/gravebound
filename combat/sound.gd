@@ -5,6 +5,7 @@ const RATE := 24000
 var streams := {}
 var voices: Array[AudioStreamPlayer] = []
 var cursor := 0
+var played := {}
 
 func _ready() -> void:
 	for cue in CUES:
@@ -16,6 +17,10 @@ func _ready() -> void:
 		voices.append(voice)
 
 func play(cue: StringName, pitch := 1.0) -> void:
+	var tick := Engine.get_physics_frames()
+	if played.get(cue,-1)==tick:
+		return
+	played[cue] = tick
 	var voice := voices[cursor]
 	cursor = (cursor+1)%voices.size()
 	voice.stream = streams[cue]

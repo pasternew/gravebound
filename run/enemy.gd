@@ -48,6 +48,10 @@ var charge_hit := false
 var index := 0
 var radius := 9.0
 var walk_progress := 0.0
+var accumulated := 0.0
+var overlay_state := -1
+var overlay_hp := -1.0
+var overlay_effects := false
 
 func setup(owner_run: Node, slot: int) -> void:
 	director = owner_run
@@ -70,6 +74,8 @@ func setup(owner_run: Node, slot: int) -> void:
 	hide()
 
 func activate(which: int, point: Vector2, empowered: bool, minion: bool) -> void:
+	accumulated = 0.0
+	overlay_state = -1
 	kind = which
 	position = point
 	generation += 1
@@ -211,7 +217,8 @@ func tick(dt: float, visible_area: Rect2) -> void:
 			velocity_now -= face*48
 	var old := position
 	var limits: Rect2 = director.bounds.grow(-radius)
-	position = (position+velocity_now*dt).clamp(limits.position,limits.end)
+	if not velocity_now.is_zero_approx():
+		position = (position+velocity_now*dt).clamp(limits.position,limits.end)
 	walk_progress += old.distance_to(position)
 	if visible_area.has_point(position) or state==State.WIND or index%10==director.frame%10:
 		_render()
@@ -326,7 +333,13 @@ func _render() -> void:
 	if flash>0 and not field.effects.reduced:
 		tint = Color(2.4,1.75,1.4,tint.a)
 	sprite.modulate = tint
-	queue_redraw()
+	var marked: bool = not box.conditions.effects.is_empty()
+	var animated := marked or state in [State.RISE,State.SHIFT,State.STUN,State.WIND]
+	if state!=overlay_state or vitals.health!=overlay_hp or marked!=overlay_effects or (animated and (director.frame+index)%2==0):
+		queue_redraw()
+		overlay_state = state
+		overlay_hp = vitals.health
+		overlay_effects = marked
 
 func _draw() -> void:
 	if state==State.OUT:

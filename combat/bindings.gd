@@ -17,6 +17,13 @@ static func install() -> void:
 		"quick_3":[KEY_6],
 		"inventory":[KEY_TAB,JOY_BUTTON_BACK],
 		"chat":[KEY_ENTER],
+		"heavy":[KEY_V],
+		"growth":[KEY_P],
+		"skills":[KEY_K],
+		"spell_0":[KEY_Q],
+		"spell_1":[KEY_R],
+		"spell_2":[KEY_F],
+		"spell_3":[KEY_C],
 	}
 	for action in layout:
 		if InputMap.has_action(action):

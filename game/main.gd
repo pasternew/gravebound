@@ -9,13 +9,24 @@ var pack := preload("res://ui/backpack.gd").new()
 var journal := preload("res://ui/journal.gd").new()
 var pockets := preload("res://ui/pockets.gd").new()
 var resume_delay := 0
+var profile := preload("res://progression/profile.gd").new()
+var skills := preload("res://ui/skills.gd").new()
+var choices := preload("res://ui/choices.gd").new()
+var growth := preload("res://ui/growth.gd").new()
 
 func _ready() -> void:
 	world.player.enabled = false
+	# Test runners own a scripted SceneTree and use isolated fixture saves.
+	if not get_tree().get_script():
+		profile.setup(world)
 	hud.bind(world.player.vitals)
 	get_window().min_size = Vector2i(640,360)
 	$Interface.add_child(pockets)
 	$Intro.add_child(pack)
+	for panel in [skills,choices,growth]:
+		$Intro.add_child(panel)
+		panel.setup(world.player)
+		panel.closed.connect(play)
 	$Intro.add_child(journal)
 	$Intro.add_child(title)
 	pack.setup(world.player)
@@ -29,6 +40,9 @@ func play() -> void:
 	started = true
 	crest.hide()
 	pack.hide()
+	skills.hide()
+	growth.hide()
+	choices.hide()
 	title.hide()
 	journal.dismiss()
 	resume_delay = 1
@@ -40,10 +54,25 @@ func _input(event: InputEvent) -> void:
 		title.handle(event)
 	elif pack.visible:
 		pack.handle(event)
+	elif skills.visible:
+		skills.handle(event)
+	elif growth.visible:
+		growth.handle(event)
+	elif choices.visible:
+		choices.handle(event)
 	elif journal.visible:
 		journal.handle(event)
 
+func _exit_tree() -> void:
+	if profile.enabled and profile.dirty:
+		profile.save()
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and profile.enabled:
+		profile.save()
+
 func _process(_dt: float) -> void:
+	profile.tick(_dt)
 	if resume_delay>0:
 		resume_delay -= 1
 		if resume_delay==0:
@@ -53,6 +82,8 @@ func _process(_dt: float) -> void:
 	var pause := Input.is_action_just_pressed("pause")
 	var inventory := Input.is_action_just_pressed("inventory")
 	var chat := Input.is_action_just_pressed("chat")
+	var tree_key := Input.is_action_just_pressed("skills")
+	var stats_key := Input.is_action_just_pressed("growth")
 	if title.visible:
 		if pause:
 			title.back()
@@ -68,12 +99,34 @@ func _process(_dt: float) -> void:
 	elif pack.visible:
 		if pause or inventory:
 			play()
-	elif pause or ((inventory or chat) and world.player.enabled and not world.travelling):
+	elif skills.visible:
+		if pause or tree_key:
+			play()
+		elif stats_key:
+			skills.hide()
+			growth.open()
+	elif growth.visible:
+		if pause or stats_key:
+			play()
+		elif tree_key:
+			growth.hide()
+			skills.open()
+	elif choices.visible:
+		return
+	elif world.player.draft.pending>0 and world.player.enabled and not world.travelling:
+		hud.paused = true
+		get_tree().paused = true
+		choices.open()
+	elif pause or ((inventory or chat or tree_key or stats_key) and world.player.enabled and not world.travelling):
 		hud.paused = true
 		get_tree().paused = true
 		if pause:
 			title.open()
 		elif inventory:
 			pack.open()
+		elif tree_key:
+			skills.open()
+		elif stats_key:
+			growth.open()
 		else:
 			journal.open()

@@ -301,13 +301,14 @@ func run() -> void:
 		expect(live_bolts()==0,"terrain intercept")
 	expect(field.pool.size()==count,"reuse bolt pool")
 	expect(not field.hitbox.clear_path(Vector2(385,314),Vector2(385,220)),"solid line of sight")
-	var xp: int = hero.xp
 	for unit in field.units:
 		unit.box.receive(Strike.new(hero,Vector2.RIGHT,200,0))
-	expect(hero.level==2 and hero.xp==xp and stats.max_health==105,"training level")
+	expect(hero.level==2 and hero.xp==0 and stats.max_health==105,"one reward per training sentry")
 	expect(target.box.collision_layer==0,"dead untargetable")
 	await ticks(218)
 	expect(target.box.collision_layer==16 and target.vitals.health==135,"revive")
+	target.box.receive(Strike.new(hero,Vector2.RIGHT,200,0))
+	expect(hero.xp==0 and hero.level==2,"no infinite training XP")
 	await snap("level")
 	await course()
 	reset_at(world.gate.position)

@@ -67,7 +67,8 @@ func receive(hit) -> bool:
 	var direction: Vector2 = hit.direction
 	if hit.radial:
 		direction = hit.center.direction_to(global_position)
-	impulse = (impulse+direction*hit.push*(1.8 if hit.element==&"wind" else 1.0)).limit_length(500)
+	var force: float = hit.push*(1.0 if fighter else 1.0+hero.bonus("push")*0.01)
+	impulse = (impulse+direction*force*(1.8 if hit.element==&"wind" else 1.0)).limit_length(500)
 	resolved.emit(hit,result,damage)
 	if fighter:
 		if vitals.health>0 and hero.bonus("retaliate")>0 and is_instance_valid(hit.source) and hit.source.get_meta("incarnation",0)==hit.incarnation and hit.source.get("box"):
@@ -75,7 +76,7 @@ func receive(hit) -> bool:
 			retaliation.secondary = true
 			hit.source.box.receive(retaliation)
 	elif hit.source==hero and not hit.secondary:
-		if hit.weapon_kind>=0 and get_parent().has_method("activate") and not get_parent().summoned:
+		if hit.weapon_kind>=0 and not hit.ability and get_parent().has_method("activate") and not get_parent().summoned:
 			hero.hurtbox.weapon_contact.emit(hit.weapon_kind)
 		var leech: float = hero.bonus("leech")+hit.vamp+(8 if hit.element==&"blood" else 0)
 		if leech>0:
@@ -88,13 +89,15 @@ func receive(hit) -> bool:
 
 func scale_damage(hit) -> float:
 	var h: Node = field.hero
-	var pct: int = h.bonus("power")+h.bonus(str(hit.element))
+	var pct: int = h.bonus("power")
+	if hit.element in TINT:
+		pct += h.bonus(str(hit.element))
 	pct += h.bonus("physical" if hit.element==&"physical" else "magic")
 	if hit.ability:
 		pct += h.bonus("ability")
 	if hit.minion:
 		pct += h.bonus("summon")
-	if hit.weapon_kind>=0:
+	if hit.weapon_kind>=0 and not hit.ability:
 		pct += h.bonus("melee" if hit.weapon_kind<18 or hit.weapon_kind==29 else "ranged")
 	if h.vitals.health<h.vitals.max_health*0.4:
 		pct += h.bonus("berserk")
