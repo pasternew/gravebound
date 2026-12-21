@@ -50,6 +50,8 @@ var tasks: Array[Dictionary] = []
 var allies: Array[Dictionary] = []
 var clock := 0.0
 var cast_pose := 0.0
+var buffered := -1
+var buffer_time := 0.0
 
 func setup(actor: Node) -> void:
 	hero = actor
@@ -61,6 +63,7 @@ func clear() -> void:
 	tasks.clear()
 	allies.clear()
 	cast_pose = 0
+	buffered = -1
 	queue_redraw()
 
 func mana(id: int) -> int:
@@ -79,6 +82,9 @@ func cast(id: int) -> bool:
 		return false
 	if not hero.vitals.spend_mana(mana(id)):
 		return false
+	if id<6 and hero.tree.Trait.EMBERS in hero.tree.learned:
+		hero.vitals.mana = minf(hero.vitals.max_mana,hero.vitals.mana+minf(4,mana(id)-1))
+		hero.vitals.changed.emit()
 	cooldowns[id] = cooldown(id)
 	var direction: Vector2 = hero.combat.aim()
 	var point: Vector2 = hero.position+direction*128
@@ -239,8 +245,13 @@ func tick(dt: float) -> void:
 		queue_redraw()
 	for i in 4:
 		if Input.is_action_just_pressed("spell_"+str(i)):
-			cast(hero.career.loadout[i])
+			buffered = hero.career.loadout[i]
+			buffer_time = 0.24
 			break
+	if buffered>=0:
+		buffer_time -= dt
+		if buffer_time<=0 or cast(buffered):
+			buffered = -1
 
 func _draw() -> void:
 	for t in tasks:

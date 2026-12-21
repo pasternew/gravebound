@@ -11,6 +11,16 @@ var rank := 0
 var progress := -1
 var previewing := false
 var refresh := 0.0
+var hover := -1
+const SHORTCUTS := ["Герой и оружие","Дерево навыков","Рюкзак и кузница"]
+
+func shortcut_at(point: Vector2) -> int:
+	if not world.arena.safe or not world.player.enabled or world.travelling:
+		return -1
+	for i in 3:
+		if Rect2(510+i*42,8,39,39).has_point(point):
+			return i
+	return -1
 
 func setup(court: Node, logbook: Node) -> void:
 	world = court
@@ -29,6 +39,10 @@ func notify(txt: String, tier: int) -> void:
 	queue_redraw()
 
 func _process(dt: float) -> void:
+	var current := shortcut_at(get_local_mouse_position()) if not get_tree().paused else -1
+	if current!=hover:
+		hover = current
+		queue_redraw()
 	refresh -= dt
 	if not world.arena.safe and refresh<=0:
 		refresh = 0.1
@@ -42,7 +56,9 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
-	if not world.arena.safe:
+	if world.arena.safe:
+		_shortcuts()
+	else:
 		_action_bar()
 		for i in 4:
 			var id: String = bag.cells[bag.QUICK+i]
@@ -61,6 +77,23 @@ func _draw() -> void:
 	if journal.preview>0 and not journal.visible:
 		draw_rect(Rect2(9,323,376,25),Color("100e1ee9"))
 		label(journal.last,16,340,11,JADE,363)
+
+func _shortcuts() -> void:
+	var h: Node = world.player
+	for i in 3:
+		var x := 529+i*42
+		frame(Rect2(x-19,8,39,39),GOLD if i==hover else TRIM,Color("3a2531") if i==hover else BASE)
+		if i==1:
+			Sigil.draw(self,34,Vector2(x,26))
+		else:
+			DB.icon(self,10 if i==0 else DB.ITEMS["pack"].icon,Vector2(x,25),30)
+		var key: String = ["P","K","Tab"][i]
+		label(key,x-15,44,9,GOLD)
+		if (i==0 and h.career.points()) or (i==1 and h.tree.available()):
+			gem(x+15,13,4,JADE)
+	if hover>=0:
+		frame(Rect2(473,51,160,27),TRIM,INK)
+		middle(SHORTCUTS[hover],553,69,11,CREAM)
 
 func _action_bar() -> void:
 	var h: Node = world.player

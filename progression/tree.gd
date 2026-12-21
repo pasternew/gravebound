@@ -5,6 +5,15 @@ const SCHOOLS := ["Воин","Маг","Убийца","Стрелок","Приз�
 const WIDTH := 6
 const PER_SCHOOL := WIDTH*6
 const PRICES := [1,1,1,2,2,3]
+enum Trait { STEEL=30, EMBERS=68, GHOST=103, VOLLEY=138, LICH=175, BASTION=214 }
+const TRIGGERS := {
+	Trait.STEEL:"Серия III даёт ярость на 2 с",
+	Trait.EMBERS:"Огонь возвращает 4 маны",
+	Trait.GHOST:"После переката бег +32% на 1 с",
+	Trait.VOLLEY:"Снаряд пробивает ещё одну цель",
+	Trait.LICH:"Каждая 3-я жертва даёт слугу",
+	Trait.BASTION:"Парирование даёт щит на 4 с"
+}
 
 # Stable IDs run left to right, then top to bottom inside each school.
 # A keystone also grants [source, per units, target, amount]. Only the

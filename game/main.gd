@@ -62,6 +62,13 @@ func _input(event: InputEvent) -> void:
 		choices.handle(event)
 	elif journal.visible:
 		journal.handle(event)
+	elif started and not get_tree().paused and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		var button := pockets.shortcut_at(event.position)
+		if button>=0:
+			get_tree().paused = true
+			hud.paused = true
+			[growth,skills,pack][button].open()
+			get_viewport().set_input_as_handled()
 
 func _exit_tree() -> void:
 	if profile.enabled and profile.dirty:

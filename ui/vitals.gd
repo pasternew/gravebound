@@ -38,7 +38,7 @@ func _process(dt: float) -> void:
 	if not hero or paused:
 		return
 	var combat: Node = hero.combat
-	var display := [combat.weapon.style,combat.secondary,combat.auto,combat.field.safe,combat.field.effects.reduced,ceili(20*combat.cooldowns[combat.weapon.style]/combat.weapon.cooldown)]
+	var display := [combat.weapon.kind,combat.loadout[0].kind,combat.loadout[combat.secondary].kind,combat.auto,combat.field.safe,combat.field.effects.reduced,ceili(20*combat.cooldowns[combat.weapon.style]/combat.weapon.cooldown)]
 	if display!=last_display:
 		last_display = display
 		queue_redraw()

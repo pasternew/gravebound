@@ -204,7 +204,7 @@ func _details(id: int,tint: Color) -> void:
 	if parents.is_empty():
 		middle("Начальный узел",521,230,12,DIM)
 	else:
-		middle("Сначала изучите",521,212,11,DIM)
+		middle(model.TRIGGERS.get(id,"Зависимости"),521,212,10,GOLD if id in model.TRIGGERS else DIM,191)
 		for j in parents.size():
 			var parent := parents[j]
 			middle(model.NODES[parent][0],521,229+j*15,11,JADE if model.learned.has(parent) else RED,184)

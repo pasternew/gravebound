@@ -89,19 +89,7 @@ func receive(hit) -> bool:
 
 func scale_damage(hit) -> float:
 	var h: Node = field.hero
-	var pct: int = h.bonus("power")
-	if hit.element in TINT:
-		pct += h.bonus(str(hit.element))
-	pct += h.bonus("physical" if hit.element==&"physical" else "magic")
-	if hit.ability:
-		pct += h.bonus("ability")
-	if hit.minion:
-		pct += h.bonus("summon")
-	if hit.weapon_kind>=0 and not hit.ability:
-		pct += h.bonus("melee" if hit.weapon_kind<18 or hit.weapon_kind==29 else "ranged")
-	if h.vitals.health<h.vitals.max_health*0.4:
-		pct += h.bonus("berserk")
-	var amount: float = hit.damage*(1+pct*0.01)
+	var amount: float = hit.damage*h.career.outgoing(hit.element,hit.weapon_kind,hit.ability,hit.minion)
 	if vitals.health<vitals.max_health*0.35:
 		amount *= 1+h.bonus("execution")*0.01
 	if hit.element==&"light" and get_parent().has_method("activate"):

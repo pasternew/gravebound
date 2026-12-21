@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 const Stats = preload("res://components/vitals.gd")
+const Hurtbox = preload("res://combat/hurtbox.gd")
 const Strike = preload("res://combat/strike.gd")
 const SHEET := preload("res://art/horde.png")
 enum Kind { BONE, HOUND, WARDEN, ARCHER, HEXER, KING }
@@ -22,7 +23,7 @@ const PATTERNS := [
 	[Move.RING,Move.SALVO,Move.GRAVES,Move.CALL,Move.SALVO]
 ]
 var vitals := Stats.new()
-var box: Area2D
+var box: Hurtbox
 var sprite := Sprite2D.new()
 var director: Node
 var field: Node

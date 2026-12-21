@@ -116,6 +116,28 @@ func recalculate() -> void:
 	stats.changed.emit()
 	hero.progress_changed.emit()
 
+# Shared by the combat resolver and build previews. Target-specific reductions,
+# execution and damage against undead are resolved on contact only.
+func outgoing(element: StringName, kind: int, ability: bool, minion: bool) -> float:
+	var pct: int = hero.bonus("power")+hero.bonus("physical" if element==&"physical" else "magic")
+	if element!=&"physical":
+		pct += hero.bonus(str(element))
+	if ability:
+		pct += hero.bonus("ability")
+	elif kind>=0:
+		pct += hero.bonus("melee" if kind<18 or kind==29 else "ranged")
+	if minion:
+		pct += hero.bonus("summon")
+	if hero.vitals.health<hero.vitals.max_health*0.4:
+		pct += hero.bonus("berserk")
+	return 1.0+pct*0.01
+
+func weapon_power(w: Resource) -> float:
+	return w.damage*outgoing(w.element,w.kind,false,false)*(1.1 if mastery(w.kind)>=25 else 1.0)
+
+func crit_chance(w: Resource) -> float:
+	return minf(1.0,w.critical+hero.bonus("crit")*0.01)
+
 func equip_spell(i: int, slot: int) -> bool:
 	if not hero.combat.field.safe or i<0 or i>=60 or slot<0 or slot>=4:
 		return false

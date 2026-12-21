@@ -258,6 +258,8 @@ func _release() -> void:
 	if counter:
 		riposte_left = 0
 	combo = (combo%(4 if rank>=10 else 3)+1 if chain_left>0 else 1) if not special else 0
+	if combo==3 and weapon.style==Weapon.Style.BLADE and hero.tree.Trait.STEEL in hero.tree.learned:
+		hero.hurtbox.conditions.apply("fury",2.0)
 	chain_left = 0.86
 	_enter(Phase.ACTIVE)
 	forms.begin()
@@ -284,7 +286,7 @@ func _strike(dir: Vector2):
 	if finisher:
 		bonus *= 1.55
 	var hit := Strike.new(hero,dir,weapon.damage*bonus,weapon.push*(1.7 if heavy or finisher else 1))
-	hit.critical = counter or rng.randf()<weapon.critical+hero.bonus("crit")*0.01
+	hit.critical = counter or rng.randf()<hero.career.crit_chance(weapon)
 	hit.heavy = heavy or finisher
 	hit.weapon_kind = weapon.kind
 	hit.vamp = weapon.vamp
@@ -307,6 +309,8 @@ func _strike(dir: Vector2):
 	if weapon.passive==&"full_draw" and charge>=0.6:
 		hit.targets = 3
 		hit.pierce = 1.0
+	if weapon.style==Weapon.Style.BOW and hero.tree.Trait.VOLLEY in hero.tree.learned:
+		hit.targets += 1
 	if weapon.passive==&"resonance":
 		hit.splash = 43+charge*18
 	if hit.heavy and weapon.style==Weapon.Style.BLADE:
@@ -319,6 +323,8 @@ func defend(hit) -> StringName:
 	if parry_left>0:
 		riposte_left = 0.85
 		parry_left = 0
+		if hero.tree.Trait.BASTION in hero.tree.learned:
+			hero.hurtbox.conditions.apply("shield",4.0,18+hero.bonus("barrier"))
 		return &"parry"
 	if stats.spend_stamina(9 if weapon.kind==17 else 18,0.6):
 		return &"block"

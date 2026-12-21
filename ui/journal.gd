@@ -88,7 +88,7 @@ func submit() -> void:
 			preview = 0
 			queue_redraw()
 		"/stats":
-			log_line("Уровень %d   Здоровье %d / %d   Броня %d   Урон +%d%%"%[hero.level,hero.vitals.health,hero.vitals.max_health,b.bonus("armor"),b.bonus("power")],GOLD)
+			log_line("Уровень %d   Здоровье %d / %d   Броня %d   Урон %.1f"%[hero.level,hero.vitals.health,hero.vitals.max_health,hero.bonus("armor"),hero.career.weapon_power(hero.combat.weapon)],GOLD)
 		"/loot":
 			log_line("Золото %d   Кости %d   Кристаллы %d   Пыль %d"%[b.gold,b.total("bone"),b.total("shard"),b.total("dust")],GOLD)
 		"/host": channel.start()

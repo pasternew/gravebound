@@ -6,6 +6,72 @@ func tap(key: Key) -> void:
 	keyboard(key,false)
 	await ticks(2)
 
+func unlock(id: int) -> void:
+	if hero.tree.learned.has(id):
+		return
+	for parent in hero.tree.needs(id):
+		unlock(parent)
+	expect(hero.tree.learn(id),"unlock prerequisite "+str(id))
+
+func traits() -> void:
+	world.travel(true)
+	hero.enabled = true
+	hero.gain_xp(10000000)
+	for id in hero.tree.TRIGGERS:
+		unlock(id)
+	var tree = hero.tree
+	expect(tree.spent()<=tree.budget(),"hybrid build")
+	scene.skills.open()
+	scene.skills._switch(4)
+	scene.skills.selected = tree.Trait.LICH
+	await snap("lich")
+	scene.skills.hide()
+	fighter.select_class(0)
+	hero.career.practice[0] = hero.career.threshold(100)
+	world.travel(false,true)
+	var run_model: Node = world.run
+	run_model.delay = 500
+	await ticks(3)
+	var full: float = stats.mana
+	var price: int = hero.spells.mana(0)
+	expect(hero.spells.cast(0) and stats.mana==full-price+4,"embers")
+	await ticks(24)
+	for i in 3:
+		var foe: Node = run_model.spawn(0,hero.position+Vector2.RIGHT*180)
+		foe.tick(1.0,run_model.bounds)
+		foe.box.receive(Strike.new(hero,Vector2.RIGHT,200,0))
+	expect(hero.spells.allies.size()==1,"third kill summon")
+	await press("roll")
+	await ticks(22)
+	expect(hero.hurtbox.conditions.has("haste"),"ghost roll")
+	await ticks(22)
+	await press("ranged")
+	expect(fighter._strike(Vector2.RIGHT).targets==2,"extra piercing")
+	await press("blade")
+	for i in 4:
+		await press("strike")
+		await until_active()
+		if i==2:
+			expect(hero.hurtbox.conditions.has("fury"),"steel")
+		if i==3:
+			expect(fighter.master_move and fighter.combo==4 and not fighter.forms.waves.is_empty(),"master echo")
+		await ticks(22)
+	Input.action_press("guard")
+	await ticks(4)
+	hero.hurtbox.receive(Strike.new(target,-fighter.direction,20,0))
+	Input.action_release("guard")
+	expect(hero.hurtbox.conditions.barrier>=18 and fighter.riposte_left>0,"bastion parry")
+	await press("strike")
+	await until_active()
+	expect(fighter.master_move and fighter.counter,"master counter")
+	await ticks(25)
+	await press("roll")
+	await ticks(21)
+	await press("strike")
+	await until_active()
+	expect(fighter.master_move and fighter.rush,"master dash")
+	world.travel(true)
+
 func run() -> void:
 	change_scene_to_file("res://game/main.tscn")
 	await scene_changed
@@ -25,10 +91,20 @@ func run() -> void:
 	expect(not spells.cast(0),"sanctuary")
 	hero.gain_xp(2350)
 	hero.bag.add("gold",500)
-	await tap(KEY_P)
+	await snap("sanctuary")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = Vector2(531,28)
+	click.pressed = true
+	root.push_input(click,true)
+	await ticks(2)
+	click.pressed = false
+	root.push_input(click,true)
+	await ticks(2)
 	expect(scene.growth.visible and paused,"hero menu")
 	await tap(KEY_ENTER)
 	expect(hero.career.attributes[0]==1,"allocate from menu")
+	expect(is_equal_approx(hero.career.weapon_power(fighter.weapon),fighter.weapon.damage*1.02),"strength in damage preview")
 	await snap("growth")
 	await tap(KEY_2)
 	await tap(KEY_RIGHT)
@@ -52,6 +128,9 @@ func run() -> void:
 	expect(hero.tree.learned.is_empty(),"tree respec")
 	await tap(KEY_K)
 	expect(not paused,"resume")
+	await tap(KEY_P)
+	expect(paused and scene.growth.visible,"hotkey")
+	await tap(KEY_P)
 	world.travel(false)
 	field.effects.reduced = true
 	stats.mana = 1
@@ -120,6 +199,7 @@ func run() -> void:
 	world.travel(true)
 	world.travel(false,true)
 	expect(hero.draft.ranks.is_empty() and hero.draft.xp==0 and hero.draft.rerolls==2 and hero.career.ranks[6]==2,"fresh run")
+	await traits()
 	field.sound.silence()
 	OS.delay_msec(120)
 	print("Invocations: ",checks," checks, ",failures," failures")

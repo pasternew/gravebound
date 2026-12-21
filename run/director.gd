@@ -16,7 +16,7 @@ const DECKS := [
 ]
 enum Stage { OFF, BREAK, WAVE, BOSS, FINALE, WON, LOST }
 var bounds := Rect2(ORIGIN+Vector2(96,114),Vector2(704,338))
-var pool: Array[CharacterBody2D] = []
+var pool: Array[Enemy] = []
 var field: Node
 var world: Node
 var hud: Node2D
@@ -41,7 +41,9 @@ var attacks := {}
 var hazards: Array[Dictionary] = []
 var orbs: Array[Dictionary] = []
 var xp_remainder := 0
+var lich_kills := 0
 var cells := {}
+var dense_frame := -10
 var rng := RandomNumberGenerator.new()
 var original_zoom := Vector2.ONE
 var pending_win := false
@@ -311,14 +313,16 @@ func _separate() -> void:
 # Spread dense steering queries over six updates (10 Hz per actor). A packed
 # cell samples a rotating subset instead of scanning the same crowd per actor.
 func _crowd_spacing() -> void:
-	cells.clear()
-	for unit in field.units:
-		var key := Vector2i(unit.position/28)
-		if not cells.has(key):
-			cells[key] = []
-		cells[key].append(unit)
+	if dense_frame>frame or frame-dense_frame>=3 or cells.is_empty():
+		dense_frame = frame
+		cells.clear()
+		for unit in field.units:
+			var key := Vector2i(unit.position/28)
+			if not cells.has(key):
+				cells[key] = []
+			cells[key].append(unit)
 	for idx in range(frame%6,field.units.size(),6):
-		var unit: Node2D = field.units[idx]
+		var unit: Enemy = field.units[idx]
 		var at := unit.position
 		var key := Vector2i(at/28)
 		var force := Vector2.ZERO
@@ -331,8 +335,8 @@ func _crowd_spacing() -> void:
 				var near: Array = cells[bin]
 				var offset := (idx+frame/6)%near.size()
 				for k in mini(near.size(),2):
-					var other: Node2D = near[(offset+k)%near.size()]
-					if other==unit:
+					var other: Enemy = near[(offset+k)%near.size()]
+					if other==unit or other.state==Enemy.State.FALL:
 						continue
 					var delta := at-other.position
 					var radius: float = base+other.radius
@@ -349,8 +353,12 @@ func defeated(actor: CharacterBody2D) -> void:
 		loot.drop(actor)
 		if actor.kind!=K.KING:
 			orbs.append({"pos":actor.position,"xp":12 if actor.elite else 5,"chase":false})
-			if field.hero.bonus("raise")>0:
-				field.hero.spells.summon(actor.position,1)
+			var raised := int(field.hero.bonus("raise")>0)
+			if field.hero.tree.Trait.LICH in field.hero.tree.learned:
+				lich_kills = (lich_kills+1)%3
+				raised += int(lich_kills==0)
+			if raised>0:
+				field.hero.spells.summon(actor.position,raised)
 		field.hero.vitals.heal(field.hero.bonus("drain"))
 		field.hero.gain_xp(100 if actor.kind==K.KING else (28 if actor.elite else 9))
 		if actor.kind==K.BONE:
@@ -406,6 +414,9 @@ func _tick_hazards(dt: float) -> void:
 			var dir := delta.normalized() if delta else Vector2.DOWN
 			var packet := Strike.new(h.source,dir,h.damage,150)
 			packet.incarnation = h.generation
+			if not h.ring:
+				packet.status = &"curse" if h.damage==15 else &"weak"
+				packet.duration = 2.8
 			field.hero.hurtbox.receive(packet)
 			if stage==Stage.LOST:
 				return
@@ -419,6 +430,7 @@ func _tick_hazards(dt: float) -> void:
 func _clear_draft() -> void:
 	orbs.clear()
 	xp_remainder = 0
+	lich_kills = 0
 	field.hero.spells.clear()
 	field.hero.draft.reset()
 	queue_redraw()

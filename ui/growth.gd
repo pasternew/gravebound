@@ -157,7 +157,8 @@ func _draw() -> void:
 		1: _weapons(shown)
 		2: _book(_spell(shown))
 	if message:
-		middle(message,482,347,10,JADE,248)
+		frame(Rect2(184,330,272,27),TRIM,INK)
+		middle(message,320,348,11,JADE,255)
 
 func _attributes() -> void:
 	label("ХАРАКТЕРИСТИКИ",37,75,12,GOLD)
@@ -182,7 +183,7 @@ func _attributes() -> void:
 		var x := 441+i*63
 		DB.icon(self,20+i,Vector2(x,131),28)
 		middle(str(int([v.max_health,v.max_mana,v.max_stamina][i])),x,155,12,JADE,56)
-	middle("Броня  %d   ·   Крит  %d%%"%[hero.bonus("armor"),roundi(hero.combat.weapon.critical*100)+hero.bonus("crit")],504,175,12,CREAM,193)
+	middle("Броня  %d   ·   Крит  %d%%"%[hero.bonus("armor"),roundi(career.crit_chance(hero.combat.weapon)*100)],504,175,12,CREAM,193)
 	draw_line(Vector2(413,188),Vector2(596,188),TRIM)
 	middle("Контракты",504,205,13,GOLD)
 	for i in 3:
@@ -206,18 +207,21 @@ func _weapons(id: int) -> void:
 	var weapon = hero.bag.make_class(id)
 	var rank: int = hero.mastery(id)
 	var color := Color(Arsenal.HUES[id])
-	middle(Arsenal.TITLES[id],504,80,16,color,200)
+	var title: String = Arsenal.TITLES[id]
+	if weapon.rank>0:
+		title += " +%d"%weapon.rank
+	middle(title,504,80,16,color,200)
 	Arsenal.icon(self,id,Vector2(504,115),62)
-	middle("Урон %d   ·   Крит %d%%"%[roundi(weapon.damage),roundi(weapon.critical*100)],504,158,12,CREAM,206)
+	middle("Урон %d   ·   Крит %d%%"%[roundi(career.weapon_power(weapon)),roundi(career.crit_chance(weapon)*100)],504,158,12,CREAM,206)
 	middle(Arsenal.PASSIVES[id],504,177,11,DIM,206)
 	middle(Arsenal.ACTS[id],504,196,13,GOLD,206)
 	middle("Мастерство   %d / 100"%rank,504,220,12,JADE,200)
-	var text := "Высший ранг" if rank==100 else "%d попаданий до ранга"%(career.threshold(rank+1)-career.practice[id])
+	var text := "Высший ранг" if rank==100 else "До нового ранга   ·   %d"%(career.threshold(rank+1)-career.practice[id])
 	middle(text,504,235,10,DIM,206)
 	for i in 4:
 		var threshold: int = [10,25,50,100][i]
-		var title: String = ["Серия IV","Урон +10%","Рывок","Ответ"][i]
-		middle("%d  %s"%[threshold,title],456+i%2*98,256+i/2*18,11,JADE if rank>=threshold else DIM,96)
+		var unlock: String = ["Серия IV","Урон +10%","Рывок","Ответ"][i]
+		middle("%d  %s"%[threshold,unlock],456+i%2*98,256+i/2*18,11,JADE if rank>=threshold else DIM,96)
 	button("В руках" if hero.combat.weapon.kind==focus else "Взять оружие",BUY,BUY.has_point(mouse))
 
 func _book(id: int) -> void:
@@ -237,7 +241,8 @@ func _book(id: int) -> void:
 	middle(row[0],504,97,15,GOLD,210)
 	middle(spells.DESCRIPTIONS[row[1]],504,116,12,CREAM,196)
 	middle(spells.SIGNS[id/6],504,133,11,hue,196)
-	middle("Урон %d   ·   Мана %d"%[spells.power(id),spells.mana(id)],504,155,12,CREAM,196)
+	var power := roundi(spells.power(id)*career.outgoing(spells.ELEMENTS[id/6],-1,true,row[1] in ["call","turret"]))
+	middle("Урон %d   ·   Мана %d"%[power,spells.mana(id)],504,155,12,CREAM,196)
 	middle("Откат %.1f с   ·   Ранг %d/5"%[spells.cooldown(id),career.ranks[id]],504,172,11,CREAM,200)
 	middle("Эхо активно" if hero.draft.evolved(spells.ELEMENTS[id/6]) else "Эхо требует пары даров",504,190,11,JADE if hero.draft.evolved(spells.ELEMENTS[id/6]) else DIM,206)
 	if career.ranks[id]<5:

@@ -182,7 +182,7 @@ func _draw() -> void:
 	draw_arc(Vector2(119,143),44,0,TAU,48,TRIM)
 	draw_arc(Vector2(119,143),40,0,TAU,48,Color("54425a"))
 	draw_texture_rect_region(HERO,Rect2(87,100,64,84),Rect2(144,11,32,42))
-	var stats := [["Здоровье",hero.vitals.max_health],["Мана",hero.vitals.max_mana],["Силы",hero.vitals.max_stamina],["Броня",bag.bonus("armor")],["Урон",str(bag.bonus("power"))+"%"],["Удача",bag.bonus("luck")]]
+	var stats := [["Здоровье",hero.vitals.max_health],["Мана",hero.vitals.max_mana],["Силы",hero.vitals.max_stamina],["Броня",hero.bonus("armor")],["Урон",str(hero.bonus("power"))+"%"],["Удача",hero.bonus("luck")]]
 	for j in stats.size():
 		label(stats[j][0],70,212+j*16,11,DIM)
 		label(str(stats[j][1]).trim_suffix(".0"),137,212+j*16,11,CREAM,30,HORIZONTAL_ALIGNMENT_RIGHT)
@@ -275,8 +275,12 @@ func compare(index: int) -> void:
 	if item.style>=0:
 		var w: Resource = bag.weapon_at(index)
 		var base: Resource = hero.combat.loadout[item.style]
-		lines.append(["Урон   %.1f  →  %.1f"%[base.damage,w.damage],JADE if w.damage>=base.damage else RED])
-		lines.append(["Крит   %d%%  →  %d%%"%[base.critical*100,w.critical*100],JADE if w.critical>=base.critical else RED])
+		var before: float = hero.career.weapon_power(base)
+		var after: float = hero.career.weapon_power(w)
+		lines.append(["Урон   %.1f  →  %.1f"%[before,after],JADE if after>=before else RED])
+		var from_crit := roundi(hero.career.crit_chance(base)*100)
+		var to_crit := roundi(hero.career.crit_chance(w)*100)
+		lines.append(["Крит   %d%%  →  %d%%"%[from_crit,to_crit],JADE if to_crit>=from_crit else RED])
 		lines.append(["Дальность   %d  →  %d"%[base.reach,w.reach],JADE if w.reach>=base.reach else RED])
 		lines.append([bag.Arsenal.PASSIVES[w.kind],GOLD])
 		var state: Dictionary = bag.upgrades[index]

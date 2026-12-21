@@ -155,6 +155,8 @@ func _physics_process(dt: float) -> void:
 		if roll_time >= ROLL_DURATION:
 			state = M.IDLE
 			velocity = Vector2.ZERO
+			if tree.Trait.GHOST in tree.learned:
+				hurtbox.conditions.apply("haste",1.0)
 
 func _curve(t: float) -> float:
 	return t + 0.46*sin(PI*t)/PI
