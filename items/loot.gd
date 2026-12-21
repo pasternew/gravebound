@@ -46,7 +46,7 @@ func tier(roll: int) -> int:
 
 func equipment(floor_rank := 0, rolls := 1) -> String:
 	var rank := floor_rank
-	var extra: int = bag.bonus("luck")
+	var extra: int = run.field.hero.bonus("luck")
 	for i in rolls:
 		rank = maxi(rank,tier(rng.randi_range(0,9999)))
 	if rng.randi_range(0,99)<extra:
@@ -73,18 +73,22 @@ func drop(actor: Node) -> void:
 		scatter(trophy,point)
 		scatter("gold",point,65)
 		scatter("shard",point,4)
+		scatter("relic",point,2)
 		return
-	var chance: float = minf(0.55,(0.12+bag.bonus("luck")*0.006)*run.difficulty)
+	var chance: float = minf(0.55,(0.12+run.field.hero.bonus("luck")*0.006)*run.difficulty)
 	if actor.elite or rng.randf()<chance:
 		scatter(equipment(1,2) if actor.elite else equipment(),point)
 	if actor.elite:
 		scatter("shard",point,2)
+		scatter("soul",point,3)
 	elif rng.randf()<0.28:
 		scatter("bone",point)
 	elif rng.randf()<0.22:
 		scatter(["heal","blue","green"][rng.randi_range(0,2)],point)
 	if rng.randf()<0.5:
 		scatter("gold",point,rng.randi_range(1,5))
+	if actor.kind==run.K.WARDEN or rng.randf()<0.12:
+		scatter("ore",point,2)
 
 func open() -> void:
 	if not chest or opened or not near:
@@ -94,6 +98,8 @@ func open() -> void:
 	bag.settle(false)
 	for id in [equipment(1,2),"heal","elixir","gold"]:
 		scatter(id,chest,20 if id=="gold" else 1)
+	if bag.bonus("chest")>0:
+		scatter(equipment(1,2),chest)
 	run.field.effects.wave(chest,60,run.field.GOLD)
 	run.field.sound.play(&"level")
 	bag.notice.emit("Материалы защищены",2)
@@ -131,7 +137,7 @@ func tick(dt: float) -> void:
 		if distance<16:
 			grab(d)
 			ground.remove_at(i)
-		elif distance<=63+bag.bonus("radius"):
+		elif distance<=63+run.field.hero.bonus("radius"):
 			d.pos = d.pos.move_toward(hero,dt*300)
 	queue_redraw()
 

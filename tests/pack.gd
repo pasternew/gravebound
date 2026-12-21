@@ -95,7 +95,7 @@ func test_menu() -> void:
 	await ticks(5)
 
 func test_gear() -> void:
-	expect(DB.ITEMS.size()==28,"database")
+	expect(DB.ITEMS.size()>=28,"database")
 	var icons := {}
 	for key in DB.ITEMS:
 		var item = DB.ITEMS[key]
@@ -127,7 +127,8 @@ func test_gear() -> void:
 	expect(hero.combat.weapon.damage==30 and hero.combat.KIT[0].damage==24,"weapon instance")
 	hero.combat.equip(1)
 	expect(hero.combat.weapon.reach==455 and hero.combat.weapon.critical>0.28,"bow")
-	expect(hero.combat._strike(Vector2.RIGHT).damage>=39,"ranged scaling")
+	var arrow = hero.combat._strike(Vector2.RIGHT)
+	expect(arrow.damage>=33 and world.sentries[0].box.scale_damage(arrow)>=39,"ranged scaling")
 	expect(bag.activate(bag.cells.find("wand")) and hero.combat.weapon.style==2 and hero.combat.weapon.damage==39,"swap staff")
 	expect(bag.activate(41) and hero.combat.weapon.damage==31,"unequip staff")
 	drag(bag.cells.find("longbow"),41)

@@ -1,6 +1,8 @@
 extends RefCounted
 
 const DB = preload("res://items/catalog.gd")
+const Forge = preload("res://items/tempering.gd")
+const Arsenal = preload("res://combat/arsenal.gd")
 const BAG := 30
 const QUICK := BAG+12
 const END := QUICK+4
@@ -14,10 +16,15 @@ var bonuses := {}
 var hero: CharacterBody2D
 var lock := 0.0
 var unsecured := {}
+var sets := {}
+var upgrades: Array[Dictionary] = []
+var rng := RandomNumberGenerator.new()
 
 func setup(actor: CharacterBody2D) -> void:
 	hero = actor
 	cells.resize(END)
+	for slot in END+Arsenal.TITLES.size():
+		upgrades.append({} if slot<END else Forge.blank())
 	for id in ["hood","linen","pants","shoes","pack","blade","blue","heal","green","elixir"]:
 		add(id,2 if DB.ITEMS[id].slot==-1 else 1)
 	for i in 4:
@@ -30,9 +37,10 @@ func bonus(key: String) -> int:
 func total(id: String) -> int:
 	if id=="gold":
 		return gold
-	if counts.has(id):
-		return counts[id]
-	return cells.slice(0,QUICK).count(id)+reserve.count(id)
+	if id=="" or not DB.ITEMS.has(id):
+		return 0
+	var carried: int = counts.get(id,0) if DB.ITEMS[id].slot<0 else cells.slice(0,QUICK).count(id)
+	return carried+reserve.count(id)
 
 func empty() -> int:
 	for i in BAG:
@@ -58,11 +66,17 @@ func add(id: String, count := 1, earned := false) -> bool:
 	else:
 		if count!=1 or empty()<0:
 			return false
-		cells[empty()] = id
+		var index := empty()
+		cells[index] = id
+		upgrades[index] = Forge.blank()
+		if earned:
+			Forge.roll(upgrades[index],item.style>=0,rng)
 	changed.emit()
 	return true
 
 func collect(id: String, amount: int) -> void:
+	if not DB.ITEMS.has(id) or amount<1 or (DB.ITEMS[id].slot>=0 and amount!=1):
+		return
 	var item: Resource = DB.ITEMS[id]
 	if not add(id,amount,true):
 		if item.slot==-2:
@@ -76,22 +90,28 @@ func collect(id: String, amount: int) -> void:
 
 func retrieve() -> void:
 	for i in range(reserve.size()-1,-1,-1):
-		if add(reserve[i]):
-			reserve.remove_at(i)
+		var id := reserve[i]
+		reserve.remove_at(i)
+		if not add(id,1,DB.ITEMS[id].slot>=0):
+			reserve.insert(i,id)
 	changed.emit()
 
 func settle(lost: bool) -> void:
 	if lost:
 		for id in unsecured:
 			var removed := ceili(unsecured[id]*0.5)
-			var pending := mini(removed,reserve.count(id))
-			for i in pending:
-				reserve.erase(id)
-			if removed>pending:
-				_remove(id,removed-pending)
+			_consume_material(id,removed)
 			notice.emit("Потеряно %d • %s"%[removed,DB.ITEMS[id].title],0)
 	unsecured.clear()
 	changed.emit()
+
+# The forge and death penalty both quote the entire stock, including overflow.
+func _consume_material(id: String, amount: int) -> void:
+	var pending := mini(amount,reserve.count(id))
+	for i in pending:
+		reserve.erase(id)
+	if amount>pending:
+		_remove(id,amount-pending)
 
 func _remove(id: String, amount: int) -> void:
 	counts[id] -= amount
@@ -125,8 +145,18 @@ func move(src: int, dest: int) -> bool:
 			return false
 		cells[dest] = id
 		cells[src] = other
+		var state := upgrades[src]
+		upgrades[src] = upgrades[dest]
+		upgrades[dest] = state
 		if maxi(src,dest)>=BAG:
-			_rebuild(maxi(src,dest)>=BAG+10)
+			var kinds: Array = equipped_kinds()
+			if maxi(src,dest)>=BAG+10:
+				var equipped = DB.ITEMS.get(cells[maxi(src,dest)])
+				if equipped:
+					kinds[equipped.style] = Forge.KINDS[equipped.style]
+					if equipped.style>0:
+						hero.combat.secondary = equipped.style
+			_rebuild(kinds if maxi(src,dest)>=BAG+10 else [])
 	hero.combat.field.sound.play(&"block",1.58)
 	changed.emit()
 	return true
@@ -153,10 +183,12 @@ func salvage(index: int) -> bool:
 	var item: Resource = DB.ITEMS[cells[index]]
 	if item.slot<0:
 		return false
+	var dust: int = 1+rarity_at(index)
 	cells[index] = ""
-	add("dust",1+item.rarity)
+	upgrades[index] = {}
+	add("dust",dust)
 	hero.combat.field.sound.play(&"break",1.25)
-	notice.emit("+%d  Звёздная пыль"%(item.rarity+1),1)
+	notice.emit("+%d  Звёздная пыль"%dust,1)
 	return true
 
 func use(id: String) -> bool:
@@ -178,38 +210,177 @@ func use(id: String) -> bool:
 	changed.emit()
 	return true
 
-func _rebuild(update_weapon: bool) -> void:
+func equipped_kinds() -> Array:
+	return hero.combat.loadout.map(func(w): return w.kind)
+
+func slot_for(kind: int) -> int:
+	for i in [BAG+10,BAG+11]:
+		if cells[i] and Forge.KINDS[DB.ITEMS[cells[i]].style]==kind:
+			return i
+	return END+kind
+
+func is_gear(index: int) -> bool:
+	if index>=END:
+		return index<upgrades.size()
+	return index>=0 and index<QUICK and cells[index]!="" and DB.ITEMS[cells[index]].slot>=0
+
+func kind_at(index: int) -> int:
+	if index>=END:
+		return index-END
+	if not is_gear(index) or DB.ITEMS[cells[index]].style<0:
+		return -1
+	return Forge.KINDS[DB.ITEMS[cells[index]].style]
+
+func rarity_at(index: int) -> int:
+	if index>=END:
+		return upgrades[index].rise
+	return DB.ITEMS[cells[index]].rarity+upgrades[index].get("rise",0)
+
+func bonuses_at(index: int) -> Dictionary:
+	return Forge.bonuses(DB.ITEMS[cells[index]] if index<END else null,upgrades[index],kind_at(index)>=0)
+
+func weapon_at(index: int) -> Resource:
+	var base := Arsenal.make(kind_at(index))
+	return Forge.imbue(base,DB.ITEMS[cells[index]] if index<END else null,upgrades[index])
+
+func make_class(kind: int) -> Resource:
+	if kind<0 or kind>=Arsenal.TITLES.size():
+		return null
+	return weapon_at(slot_for(kind))
+
+func _rebuild(kinds: Array) -> void:
 	bonuses.clear()
+	sets.clear()
 	for i in range(BAG,BAG+10):
 		if cells[i]:
-			var values: Dictionary = DB.ITEMS[cells[i]].bonuses
-			for key in values:
-				bonuses[key] = bonus(key)+values[key]
-	var v: Node = hero.vitals
-	v.max_health = 100+5*(hero.level-1)+bonus("hp")
-	v.max_mana = 100+bonus("mana")
-	v.max_stamina = 100+bonus("energy")
-	v.health = v.max_health if hero.combat.field.safe else minf(v.health,v.max_health)
-	v.mana = minf(v.mana,v.max_mana)
-	v.stamina = minf(v.stamina,v.max_stamina)
-	hero.hurtbox.armor = bonus("armor")
-	v.changed.emit()
-	if not update_weapon:
-		return
+			Forge.merge(bonuses,bonuses_at(i))
+			var name := Forge.group_for(cells[i])
+			if name:
+				sets[name] = sets.get(name,0)+1
+	Forge.apply_sets(bonuses,sets)
+	if kinds:
+		var f: Node = hero.combat
+		for i in kinds.size():
+			f.loadout[i] = make_class(kinds[i])
+		f.weapon = f.loadout[0 if f.weapon.style==0 else f.secondary]
+	hero.recalculate()
+
+func cost(index: int, op: int) -> Dictionary:
+	if not is_gear(index) or op<0 or op>=Forge.OPS.size():
+		return {}
+	return Forge.price(upgrades[index],op,kind_at(index)>=0,rarity_at(index))
+
+func blocked(index: int, op: int, choice := 0) -> String:
+	if not hero.combat.field.safe:
+		return "Только в убежище"
+	if not is_gear(index):
+		return "Выберите снаряжение"
+	var kind := kind_at(index)
+	var mastery: int = hero.mastery(kind) if kind>=0 else 0
+	var why := Forge.reason(upgrades[index],op,choice,kind>=0,rarity_at(index),mastery)
+	if why:
+		return why
+	var bill := cost(index,op)
+	for id in bill:
+		if total(id)<bill[id]:
+			return "Не хватает ресурсов"
+	return ""
+
+func craft(index: int, op: int, choice := 0) -> bool:
+	if blocked(index,op,choice):
+		return false
+	var bill := cost(index,op)
+	var state := upgrades[index].duplicate()
+	Forge.change(state,op,choice,kind_at(index)>=0,rng)
+	for id in bill:
+		if id=="gold":
+			gold -= bill[id]
+		else:
+			_consume_material(id,bill[id])
+	upgrades[index] = state
+	if index>=BAG:
+		_rebuild(equipped_kinds())
+	hero.combat.field.sound.play(&"parry",0.9+0.07*op)
+	changed.emit()
+	return true
+
+func snapshot() -> Dictionary:
 	var f: Node = hero.combat
-	f.loadout = f.KIT.duplicate()
-	for i in [BAG+10,BAG+11]:
-		if not cells[i]:
+	return {"cells":cells.duplicate(),"counts":counts.duplicate(),"gold":gold,"reserve":reserve.duplicate(),
+		"mods":upgrades.duplicate(true),"classes":equipped_kinds(),"secondary":f.secondary,"active":f.weapon.style}
+
+static func _integer(n, minimum: int, maximum: int) -> bool:
+	return typeof(n) in [TYPE_FLOAT,TYPE_INT] and n>=minimum and n<=maximum and int(n)==n
+
+static func valid(data: Dictionary) -> bool:
+	for key in ["cells","mods","reserve","classes"]:
+		if not data.get(key) is Array:
+			return false
+	if data.cells.size()!=END or data.mods.size()!=END+Arsenal.TITLES.size() or data.classes.size()!=3:
+		return false
+	if not data.get("counts") is Dictionary or not _integer(data.get("gold"),0,2147483647):
+		return false
+	if not _integer(data.get("secondary"),1,2) or not _integer(data.get("active"),0,2):
+		return false
+	if data.active!=0 and data.active!=data.secondary:
+		return false
+	for i in 3:
+		if not _integer(data.classes[i],0,Arsenal.TITLES.size()-1) or Arsenal.make(int(data.classes[i])).style!=i:
+			return false
+	for id in data.reserve:
+		if not DB.ITEMS.has(id) or id=="gold":
+			return false
+	for id in data.counts:
+		if not DB.ITEMS.has(id) or DB.ITEMS[id].slot not in [-1,-2] or not _integer(data.counts[id],1,2147483647):
+			return false
+		if data.cells.slice(0,BAG).count(id)!=1:
+			return false
+	for i in data.mods.size():
+		var state = data.mods[i]
+		if not state is Dictionary:
+			return false
+		if i>=END:
+			if not Forge.valid(state,true,0):
+				return false
 			continue
-		var gear: Resource = DB.ITEMS[cells[i]]
-		var weapon: Resource = f.KIT[gear.style].duplicate()
-		weapon.id = gear.id
-		weapon.title = gear.title
-		weapon.rarity = gear.rarity
-		weapon.damage += gear.bonuses.get("force",0)
-		weapon.critical += gear.bonuses.get("edge",0)*0.01
-		weapon.reach += gear.bonuses.get("range",0)
-		f.loadout[gear.style] = weapon
-		if gear.style!=0:
-			f.secondary = gear.style
-	f.weapon = f.loadout[f.weapon.style if f.weapon.style==0 else f.secondary]
+		var id = data.cells[i]
+		if id=="" and state.is_empty():
+			continue
+		if not DB.ITEMS.has(id):
+			return false
+		var item = DB.ITEMS[id]
+		if i>=QUICK:
+			if item.slot!=-1 or not state.is_empty() or data.cells.find(id,QUICK)!=i:
+				return false
+		elif i>=BAG and item.slot!=i-BAG:
+			return false
+		elif item.slot<0:
+			if not data.counts.has(id) or not state.is_empty():
+				return false
+		elif not Forge.valid(state,item.style>=0,item.rarity):
+			return false
+	return true
+
+func restore(data: Dictionary) -> bool:
+	if not valid(data):
+		return false
+	cells.assign(data.cells)
+	reserve.assign(data.reserve)
+	gold = int(data.gold)
+	counts.clear()
+	for id in data.counts:
+		counts[id] = int(data.counts[id])
+	upgrades.clear()
+	for entry in data.mods:
+		var state: Dictionary = entry.duplicate()
+		for key in state:
+			if key!="affix":
+				state[key] = int(state[key])
+		upgrades.append(state)
+	unsecured.clear()
+	var f: Node = hero.combat
+	f.secondary = int(data.secondary)
+	_rebuild(data.classes)
+	f.weapon = f.loadout[int(data.active)]
+	changed.emit()
+	return true
