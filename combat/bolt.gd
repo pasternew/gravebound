@@ -78,7 +78,15 @@ func _draw() -> void:
 	for i in trail.size():
 		var a := tip+trail[i]-global_position
 		draw_line(a,a+dir*6,Color(color,0.07*(i+1)),1+i/3.0)
-	if style in [1,3]:
+	if hit.weapon_kind in [20,21,22]:
+		var length_px := 5 if hit.weapon_kind==21 else 13
+		draw_line(tip,tip-dir*length_px,Color(color,0.3),4)
+		draw_line(tip,tip-dir*length_px,color,2)
+		draw_circle(tip,1.5,Color.WHITE)
+	elif hit.weapon_kind==27:
+		draw_colored_polygon([tip+dir*6,tip+n*3-dir*3,tip-n*3-dir*3],Color("c5fff3"))
+		draw_line(tip-dir*3,tip-dir*8,color,2)
+	elif style in [1,3]:
 		draw_line(tip,tip-dir*16,Color("341d2e"),3)
 		draw_line(tip,tip-dir*16,color)
 		draw_colored_polygon([tip+dir*2,tip-dir*4+n*2,tip-dir*4-n*2],Color("fff4d8"))

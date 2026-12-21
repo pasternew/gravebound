@@ -16,7 +16,7 @@ func sweep(hit, mask: int, origin: Vector2, reach: float, half_angle: float) -> 
 		if hit.struck.has(target) or not target.collision_layer & mask:
 			continue
 		var delta := target.global_position-origin
-		if delta.length_squared()>4 and absf(hit.direction.angle_to(delta)) > half_angle:
+		if half_angle<PI and delta.length_squared()>4 and absf(hit.direction.angle_to(delta)) > half_angle:
 			continue
 		if not clear_path(origin,target.global_position):
 			continue

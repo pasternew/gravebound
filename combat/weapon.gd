@@ -4,6 +4,10 @@ enum Style { BLADE, BOW, STAFF }
 @export var id: StringName
 @export var title: String
 @export var style: Style
+@export_range(0,29) var kind := 0
+@export var vamp := 0.0
+@export var status: StringName
+@export var duration := 0.0
 @export var cue: StringName = &"sword"
 @export var damage := 20.0
 @export var windup := 0.12

@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = &"bow"
 title = "Тисовый шёпот"
 style = 1
+kind = 18
 cue = &"bow"
 damage = 26
 reach = 400
