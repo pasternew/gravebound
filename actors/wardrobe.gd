@@ -1,6 +1,6 @@
 extends Resource
 
-# Each instruction holds a slot and four [sprite, position] pairs.
+# Each instruction holds a slot, its length and [sprite, position] pairs.
 # Pair zero is the unequipped variant. Slots are ordered by depth per pose.
 const PIECES := [
 	["hood","helm","crown"],["linen","tunic","vest"],["cloak","mantle","frost"],
@@ -8,7 +8,6 @@ const PIECES := [
 	["gloves","mitts","thunder"],["mask","plague","veil"],["pack","quiver","lantern"],
 	["ring","amulet","scarf"]
 ]
-const STRIDE := 9
 const BODY_ROWS := 88
 @export var regions: Array[Rect2i] = []
 @export var layers: Array[PackedInt32Array] = []
@@ -39,11 +38,13 @@ func compose(kit: PackedInt32Array, row: int, d: int, armed := false) -> Image:
 			_add(img,weapons[index].x,weapons[index].y,Vector2i.ZERO)
 		index = (38+(row if row<50 else 36+(row-50)%8))*8+d
 	var parts := layers[index]
-	for i in range(0,parts.size(),STRIDE):
+	var i := 0
+	while i<parts.size():
 		var slot := parts[i]
 		var variant := kit[slot] if slot>=0 else 0
-		var place := i+1+2*variant
+		var place := i+2+2*variant
 		_add(img,parts[place],parts[place+1],offset)
+		i += parts[i+1]
 	if armed and not behind:
 		_add(img,weapons[row*8+d].x,weapons[row*8+d].y,Vector2i.ZERO)
 	return img

@@ -12,9 +12,10 @@ const BROWN := "743833"
 const SKIN := "c27942"
 const PURPLE := "9551d1"
 var book := Wardrobe.new()
-var sheet := Image.create_empty(2048,4096,false,Image.FORMAT_RGBA8)
+var sheet := Image.create_empty(2048,2048,false,Image.FORMAT_RGBA8)
 var found := {}
 var line := PackedInt32Array()
+var next_layer := 0
 var cursor := Vector2i.ZERO
 var tallest := 0
 var mirrored := false
@@ -36,7 +37,9 @@ func _initialize() -> void:
 			mirrored = Pose.heading(d).x<0
 			blink = motion==0 and index==6
 			line = PackedInt32Array()
+			next_layer = 0
 			paint(motion,index,d)
+			assert(line.size()==next_layer)
 			var near_side := -1 if face.x<=0 else 1
 			var hand := joints(near_side,false)[1]
 			var other := joints(-near_side,false)[1]
@@ -73,7 +76,10 @@ func store(img: Image) -> Vector2i:
 		if cursor.x+rect.size.x>sheet.get_width():
 			cursor = Vector2i(0,cursor.y+tallest)
 			tallest = 0
-		assert(cursor.y+rect.size.y<=sheet.get_height())
+		if cursor.y+rect.size.y>sheet.get_height():
+			var bigger := Image.create_empty(sheet.get_width(),sheet.get_height()*2,false,sheet.get_format())
+			bigger.blit_rect(sheet,Rect2i(Vector2i.ZERO,sheet.get_size()),Vector2i.ZERO)
+			sheet = bigger
 		id = book.regions.size()
 		book.regions.append(Rect2i(cursor,rect.size))
 		sheet.blit_rect(img,rect,cursor)
@@ -83,7 +89,11 @@ func store(img: Image) -> Vector2i:
 	return Vector2i(id,rect.position.x+128*rect.position.y)
 
 func begin(slot: int) -> void:
+	assert(line.size()==next_layer)
+	var length: int = 4+(2*Wardrobe.PIECES[slot].size() if slot>=0 else 0)
+	next_layer += length
 	line.append(slot)
+	line.append(length)
 	p = Pixels.new(64,64)
 
 func layer() -> void:
@@ -93,10 +103,6 @@ func layer() -> void:
 	line.append(item.x)
 	line.append(item.y)
 	p.img.fill(Color.TRANSPARENT)
-
-func fixed() -> void:
-	layer()
-	line.append_array(PackedInt32Array([-1,0,-1,0,-1,0]))
 
 func stone(c: Vector2, color: String, r := 2) -> void:
 	p.oval(c.x,c.y,r+1,r+1,INK)
@@ -110,7 +116,7 @@ func limb(side: int, leg: bool) -> void:
 	var b := pair[1]
 	begin(-1)
 	super.limb(side,leg)
-	fixed()
+	layer()
 	if leg:
 		begin(4)
 		layer()

@@ -64,14 +64,23 @@ func check_layers() -> void:
 	ids.resize(10)
 	var blank: PackedInt32Array = BOOK.variants(ids)
 	var base := PackedInt64Array()
-	var samples := Image.create_empty(9*64,10*64,false,Image.FORMAT_RGBA8)
+	var columns := 0
+	for variants in BOOK.PIECES:
+		columns = maxi(columns,variants.size()*3)
+	var samples := Image.create_empty(columns*64,10*64,false,Image.FORMAT_RGBA8)
 	samples.fill(Color("27233b"))
 	for index in 704:
 		var pieces: PackedInt32Array = BOOK.layers[index]
-		expect(pieces.size()%BOOK.STRIDE==0,"layer alignment")
 		var slots := {}
-		for i in range(0,pieces.size(),BOOK.STRIDE):
-			slots[pieces[i]] = true
+		var offset := 0
+		while offset<pieces.size():
+			var slot := pieces[offset]
+			var length: int = 4+(2*BOOK.PIECES[slot].size() if slot>=0 else 0)
+			if pieces[offset+1]!=length:
+				break
+			slots[slot] = true
+			offset += length
+		expect(offset==pieces.size(),"layer alignment")
 		expect(slots.size()==11,"ten slots and body")
 		if index>=304 and index<656:
 			expect(BOOK.primary[index]==Hand.HAND[index/8-38][index%8],"original grip "+str(index))
@@ -79,7 +88,7 @@ func check_layers() -> void:
 		base.append(hash(image_at(blank,i).get_data()))
 	for slot in 10:
 		var unique := {}
-		for variant in 3:
+		for variant in BOOK.PIECES[slot].size():
 			var id: String = BOOK.PIECES[slot][variant]
 			expect(DB.ITEMS[id].slot==slot,"slot "+id)
 			ids[slot] = id
