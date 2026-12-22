@@ -97,6 +97,7 @@ func open() -> void:
 	run.world.contracts.advance(run.world.contracts.Job.SEAL)
 	near = false
 	bag.settle(false)
+	run.world.checkpoint.emit()
 	for id in [equipment(1,2),"heal","elixir","gold"]:
 		scatter(id,chest,20 if id=="gold" else 1)
 	if bag.bonus("chest")>0:
@@ -119,6 +120,7 @@ func victory() -> void:
 		grab(d)
 	ground.clear()
 	dry = 0 if rare else dry+1
+	run.world.cleared = true
 	bag.settle(false)
 	near = false
 	queue_redraw()

@@ -198,6 +198,10 @@ func _map() -> void:
 			label("ур. %d"%world.town.levels[i],564,r.position.y+16,10,DIM)
 		if i==BOARD and world.contracts.ready_count():
 			gem(582,r.position.y+12,4,JADE)
+		if i>=7:
+			var visited: bool = world.TERRITORIES[i-6] in world.discovered
+			var done: bool = i==7 and world.cleared
+			label("Пройдено" if done else ("Открыто" if visited else "Впервые"),550,r.position.y+16,10,JADE if done else DIM)
 	button("Начать забег" if selected==7 else ("Тренироваться" if selected==8 else "Перейти"),Rect2(362,281,229,35),true)
 
 func _draw() -> void:

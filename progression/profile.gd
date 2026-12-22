@@ -11,6 +11,10 @@ var dirty := false
 var wait := 0.0
 var enabled := false
 var warning := ""
+var last_position := Vector2.ZERO
+var saved_at := 0
+var manual_at := 0
+var incompatible := false
 
 func setup(court: Node, path := "user://warden") -> void:
 	world = court
@@ -19,19 +23,27 @@ func setup(court: Node, path := "user://warden") -> void:
 	enabled = true
 	var slots := []
 	var found := 0
-	for i in 2:
-		var file := root+str(i)+".sav"
+	for suffix in ["0.sav","1.sav","-manual.sav"]:
+		var file: String = root+suffix
 		if FileAccess.file_exists(file):
 			found += 1
 			var data := read_slot(file)
-			if data:
+			if data and _valid_snapshot(data):
+				if suffix=="-manual.sav":
+					manual_at = data.get("saved_at",0)
+					data["_manual"] = true
 				slots.append(data)
+	if incompatible:
+		enabled = false
+		warning = "Профиль из новой версии. Запись отключена"
+		return
 	slots.sort_custom(func(a,b): return a.serial>b.serial)
 	for data in slots:
 		if restore(data):
 			sequence = data.serial
+			saved_at = data.get("saved_at",0)
 			if found>slots.size() or data.serial<slots[0].serial:
-				warning = "Загружена резервная копия"
+				warning = "Загружена ручная копия" if data.has("_manual") else "Загружена резервная копия"
 			break
 	if found and sequence==0:
 		enabled = false
@@ -39,41 +51,74 @@ func setup(court: Node, path := "user://warden") -> void:
 		return
 	hero.progress_changed.connect(mark)
 	hero.bag.changed.connect(mark)
+	world.checkpoint.connect(_checkpoint)
+	last_position = hero.position
+
+func _checkpoint() -> void:
+	mark()
+	wait = 0.0
 
 func mark() -> void:
 	dirty = true
 
 func tick(dt: float) -> void:
-	if not enabled or not dirty:
+	if not enabled:
+		return
+	if world.arena.safe and hero.position!=last_position:
+		mark()
+	if not dirty:
 		return
 	wait -= dt
 	if wait<=0 and not world.travelling:
 		wait = 2.0
 		save()
 
-func read_slot(path: String) -> Dictionary:
+func read_slot(path: String, expected := "") -> Dictionary:
 	var f := FileAccess.open(path,FileAccess.READ)
 	if not f or f.get_length()<30 or f.get_length()>4000000:
 		return {}
 	var header := f.get_line()
+	if expected and header!=expected:
+		return {}
 	var bytes := f.get_buffer(f.get_length()-f.get_position())
 	if header!=MAGIC+" "+Marshalls.raw_to_base64(bytes).sha256_text():
 		return {}
 	var state = bytes_to_var(bytes)
-	if not state is Dictionary or not state.get("version") is int or state.version!=VERSION:
+	if not state is Dictionary or not state.get("version") is int:
 		return {}
-	if not state.get("serial") is int or state.serial<=0:
+	if state.version>VERSION:
+		incompatible = true
+		return {}
+	if state.version!=VERSION or not state.get("saved_at",0) is int:
+		return {}
+	if not state.get("serial") is int or state.serial<=0 or state.serial>=9223372036854775807:
 		return {}
 	return state
 
-func restore(state: Dictionary) -> bool:
+func _valid_world(state: Dictionary) -> bool:
+	var areas = state.get("areas",["haven"])
+	if not areas is Array or "haven" not in areas or areas.size()>world.TERRITORIES.size():
+		return false
+	for region in areas:
+		if region not in world.TERRITORIES or areas.count(region)!=1:
+			return false
+	if not state.get("cleared",false) is bool or (state.get("cleared",false) and "necropolis" not in areas):
+		return false
+	return state.get("position",world.HAVEN) is Vector2
+
+func _valid_snapshot(state: Dictionary) -> bool:
+	if not _valid_world(state):
+		return false
 	if not state.get("career") is Dictionary or not state.get("bag") is Dictionary or not state.get("dry") is int:
 		return false
 	var settlement = state.get("town",{})
 	var jobs = state.get("contracts",{})
 	if not settlement is Dictionary or not jobs is Dictionary or not world.town.valid(settlement) or not world.contracts.valid(jobs):
 		return false
-	if not hero.bag.valid(state.bag) or not hero.career.restore(state.career):
+	return hero.bag.valid(state.bag) and hero.career.valid(state.career)
+
+func restore(state: Dictionary) -> bool:
+	if not _valid_snapshot(state) or not hero.career.restore(state.career):
 		return false
 	if not hero.bag.restore(state.bag):
 		return false
@@ -86,13 +131,41 @@ func restore(state: Dictionary) -> bool:
 			if looks[slot] is String:
 				hero.looks[slot] = looks[slot]
 	hero.refresh_outfit()
-	world.town.restore(settlement)
-	world.contracts.restore(jobs)
+	world.town.restore(state.get("town",{}))
+	world.contracts.restore(state.get("contracts",{}))
 	world.run.loot.dry = clampi(state.dry,0,2)
+	world.discovered = state.get("areas",["haven"]).duplicate()
+	world.cleared = state.get("cleared",false)
 	world.travel(true)
+	hero.position = world.haven_position(state.get("position",world.HAVEN))
+	world.camera.track(hero,Vector2i(640,540),Vector2i(1024,0))
 	return true
 
-func save() -> bool:
+func load_manual() -> bool:
+	if not enabled or not manual_at or not world.arena.safe or world.travelling:
+		return false
+	var state := read_slot(root+"-manual.sav")
+	if not state or not _valid_snapshot(state):
+		warning = "Ручная копия недоступна"
+		return false
+	# Publish as a new generation so the next restart cannot undo the rollback.
+	state.serial = sequence+1
+	state.saved_at = int(Time.get_unix_time_from_system())
+	if not _publish(root+str(state.serial%2)+".sav",var_to_bytes(state)):
+		return false
+	if not restore(state):
+		return false
+	_committed(state)
+	return true
+
+func _committed(state: Dictionary) -> void:
+	sequence = state.serial
+	saved_at = state.saved_at
+	last_position = hero.position
+	dirty = false
+	warning = ""
+
+func save(manual := false) -> bool:
 	if not enabled:
 		return false
 	var bag: Dictionary = hero.bag.snapshot()
@@ -111,22 +184,39 @@ func save() -> bool:
 	state.looks = hero.looks.duplicate()
 	state.town = world.town.snapshot()
 	state.contracts = world.contracts.snapshot()
-	if not hero.bag.valid(bag) or not hero.career.valid(state.career) or not world.town.valid(state.town) or not world.contracts.valid(state.contracts):
+	state.areas = world.discovered.duplicate()
+	state.cleared = world.cleared
+	state.position = world.haven_position(hero.position) if world.arena.safe else world.HAVEN
+	state.saved_at = int(Time.get_unix_time_from_system())
+	if not _valid_snapshot(state):
 		warning = "Не удалось проверить сохранение"
 		return false
 	var bytes := var_to_bytes(state)
 	var path := root+str((sequence+1)%2)+".sav"
-	var f := FileAccess.open(path,FileAccess.WRITE)
+	if not _publish(path,bytes):
+		return false
+	_committed(state)
+	if manual:
+		if not _publish(root+"-manual.sav",bytes):
+			warning = "Автосохранение готово. Ошибка ручной копии"
+			return false
+		manual_at = saved_at
+	return true
+
+func _publish(path: String, bytes: PackedByteArray) -> bool:
+	var temp := path+".tmp"
+	var f := FileAccess.open(temp,FileAccess.WRITE)
 	if not f:
 		warning = "Ошибка записи прогресса"
 		return false
-	f.store_line(MAGIC+" "+Marshalls.raw_to_base64(bytes).sha256_text())
+	var header := MAGIC+" "+Marshalls.raw_to_base64(bytes).sha256_text()
+	f.store_line(header)
 	f.store_buffer(bytes)
 	f.close()
-	if read_slot(path).get("serial")!=sequence+1:
+	if read_slot(temp,header).is_empty():
 		warning = "Повреждение новой копии"
 		return false
-	sequence += 1
-	dirty = false
-	warning = ""
+	if DirAccess.rename_absolute(temp,path)!=OK:
+		warning = "Ошибка замены файла прогресса"
+		return false
 	return true

@@ -7,6 +7,7 @@ captures/*
 !captures/.gdignore
 *.log
 *.tmp
+*.sav
 *.pck
 *.exe
 *.zip

@@ -89,6 +89,10 @@ func run() -> void:
 	change_scene_to_file("res://game/main.tscn")
 	await scene_changed
 	world = current_scene.world
+	DirAccess.make_dir_recursive_absolute("res://captures")
+	var prefix := "res://captures/journey_%d_%d_"%[OS.get_process_id(),Time.get_ticks_usec()]
+	var profile = current_scene.profile
+	profile.setup(world,prefix)
 	hero = world.player
 	stats = hero.vitals
 	fighter = hero.combat
@@ -168,6 +172,8 @@ func run() -> void:
 	expect(trophy!="" and hero.bag.total(trophy)>0 and hero.bag.gold>=65,"boss reward")
 	expect(encounter.loot.ground.is_empty() and hero.bag.unsecured.is_empty(),"secured winnings")
 	await ticks(40)
+	var win: Dictionary = profile.read_slot(prefix+str(profile.sequence%2)+".sav")
+	expect(win.get("cleared",false) and win.bag.gold==hero.bag.gold,"boss victory autosaved before departure")
 	await snap("result")
 	await press("interact")
 	await ticks(38)
@@ -179,6 +185,21 @@ func run() -> void:
 		var before: int = hero.bag.gold
 		await archers()
 		expect(world.contracts.ready_count()==0 and hero.bag.gold==before+35,"collect reward")
+	var bag: Dictionary = hero.bag.snapshot()
+	var jobs: Dictionary = world.contracts.snapshot()
+	var point := hero.position
+	await ticks(130)
+	expect(not profile.dirty and not profile.warning,"autosave complete")
+	world.arena.sound.silence()
+	change_scene_to_file("res://game/main.tscn")
+	await scene_changed
+	world = current_scene.world
+	current_scene.profile.setup(world,prefix)
+	expect(world.player.bag.snapshot()==bag and world.contracts.snapshot()==jobs,"reward and gear on restart")
+	expect(world.cleared and world.player.position==point,"location and boss on restart")
+	current_scene.profile.enabled = false
+	for slot in 2:
+		DirAccess.remove_absolute(prefix+str(slot)+".sav")
 	world.arena.sound.silence()
 	OS.delay_msec(130)
 	print("Journey: ",checks," checks, ",failures," failures")

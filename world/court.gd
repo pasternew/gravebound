@@ -28,6 +28,21 @@ var village := preload("res://world/village.gd").new()
 signal visit(index: int)
 var sentries: Array[Node2D] = []
 var travelling := false
+const TERRITORIES := ["haven","necropolis","training"]
+var discovered := ["haven"]
+var cleared := false
+signal checkpoint
+
+func haven_position(point: Vector2) -> Vector2:
+	if not point.is_finite() or not Rect2(1109,111,471,354).has_point(point):
+		return HAVEN
+	# Physics queries aren't available yet when loading the scene in _ready.
+	for wall in $Walls.get_children():
+		var half_size: Vector2 = wall.shape.size*0.5
+		var delta: Vector2 = (point-wall.position).abs()-half_size
+		if delta.max(Vector2.ZERO).length_squared()<48.99:
+			return HAVEN
+	return point
 var shrine_at := Vector2.ZERO
 
 func _ready() -> void:
@@ -155,6 +170,10 @@ func navigate(index: int) -> void:
 	arena.sound.play(&"gate")
 
 func travel(to_haven: bool, expedition := false) -> void:
+	var region: String = TERRITORIES[0 if to_haven else (1 if expedition else 2)]
+	if region not in discovered:
+		discovered.append(region)
+		player.progress_changed.emit()
 	village.nearby = -1
 	run.finish()
 	arena.clear()

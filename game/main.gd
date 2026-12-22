@@ -110,7 +110,7 @@ func _exit_tree() -> void:
 		profile.save()
 
 func _notification(what: int) -> void:
-	if what==NOTIFICATION_WM_CLOSE_REQUEST and profile.enabled:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and profile.enabled and profile.dirty:
 		profile.save()
 
 func _process(_dt: float) -> void:

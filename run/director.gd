@@ -144,6 +144,7 @@ func _physics_process(dt: float) -> void:
 		field.hero.spells.clear()
 		loot.victory()
 		world.contracts.victory()
+		world.checkpoint.emit()
 		delay = 1.45
 		field.clear()
 		hazards.clear()
