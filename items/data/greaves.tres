@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "greaves"
+title = "Поножи стража"
+slot = 4
+rarity = 2
+icon = 38
+bonuses = {"armor":1,"retaliate":4,"hp":12}
+style = -1

@@ -30,7 +30,59 @@ var hurtbox: Area2D
 var level := 1
 var xp := 0
 var hit_time := 0.0
+var looks: Array[String] = ["","","","","","","","","",""]
+var aura_clock := 0.0
 signal progress_changed
+signal outfit_changed
+
+func outfit(slot: int) -> String:
+	if slot<0 or slot>=looks.size():
+		return ""
+	return looks[slot] if looks[slot] else bag.cells[bag.BAG+slot]
+
+func available_looks(slot: int) -> Array[String]:
+	var result: Array[String] = []
+	if slot>=0 and slot<looks.size():
+		for i in bag.QUICK:
+			var id: String = bag.cells[i]
+			if id and bag.DB.ITEMS[id].slot==slot and id not in result:
+				result.append(id)
+	return result
+
+func change_look(slot: int, id: String) -> bool:
+	if not combat.field.safe or slot<0 or slot>=looks.size() or not bag.cells[bag.BAG+slot]:
+		return false
+	if id and id not in available_looks(slot):
+		return false
+	looks[slot] = "" if id==bag.cells[bag.BAG+slot] else id
+	refresh_outfit()
+	progress_changed.emit()
+	return true
+
+func refresh_outfit() -> void:
+	var ids: Array[String] = []
+	for slot in looks.size():
+		if looks[slot] and (not bag.cells[bag.BAG+slot] or looks[slot] not in available_looks(slot) or looks[slot]==bag.cells[bag.BAG+slot]):
+			looks[slot] = ""
+		ids.append(outfit(slot))
+	if ids!=view.appearance:
+		view.dress(ids)
+		outfit_changed.emit()
+
+func pulse_aura() -> void:
+	var poison := bonus("miasma")
+	var frost := bonus("chill")
+	if combat.field.safe or (poison==0 and frost==0):
+		return
+	var field: Node = combat.field
+	for enemy in field.units:
+		if enemy.vitals.health<=0 or enemy.position.distance_squared_to(position)>4900 or not field.hitbox.clear_path(position,enemy.position):
+			continue
+		if poison:
+			enemy.box.conditions.apply("poison",2,poison)
+		if frost:
+			enemy.box.conditions.apply("slow",1.2)
+	field.effects.wave(position,70,Color("79dc97") if poison else Color("94e6ff"))
 
 func bonus(key: String) -> int:
 	var value: int = career.bonuses.get(key,0)
@@ -57,6 +109,8 @@ func arm(field: Node) -> void:
 	draft.changed.connect(recalculate)
 	hurtbox.weapon_contact.connect(career.train_weapon)
 	bag.setup(self)
+	bag.changed.connect(refresh_outfit)
+	refresh_outfit()
 	field.add_child(spells)
 	spells.setup(self)
 	recalculate()
@@ -82,6 +136,11 @@ func _physics_process(dt: float) -> void:
 		return
 	vitals.tick(dt)
 	hurtbox.conditions.tick(dt,hurtbox)
+	if vitals.health>0 and not combat.field.safe:
+		aura_clock += dt
+		if aura_clock>=1:
+			aura_clock -= 1
+			pulse_aura()
 	regen_time += dt
 	if regen_time>=1:
 		regen_time -= 1
@@ -147,6 +206,9 @@ func _physics_process(dt: float) -> void:
 		view.show_action(24+clampi(int((spells.CAST_TIME-spells.cast_pose)*12/spells.CAST_TIME),0,11),Pose.direction(combat.direction))
 	elif state!=M.ROLL and hit_time>0:
 		view.show_action(44+clampi(int((0.24-hit_time)*25),0,5),facing)
+	var behind: bool = view.frame%8 in [5,6,7]
+	if behind!=(weapon_view.get_index()<view.get_index()):
+		move_child(weapon_view,view.get_index())
 	if state == M.ROLL:
 		trail_time -= dt
 		if trail_time <= 0 and moved > 1:

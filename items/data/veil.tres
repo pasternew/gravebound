@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "veil"
+title = "Повязка разбойника"
+slot = 7
+rarity = 1
+icon = 43
+bonuses = {"haste":4,"execution":7}
+style = -1

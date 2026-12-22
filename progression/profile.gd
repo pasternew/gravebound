@@ -73,6 +73,15 @@ func restore(state: Dictionary) -> bool:
 		return false
 	if not hero.bag.restore(state.bag):
 		return false
+	# Earlier version 1 saves have no cosmetic overrides. Invalid styles never
+	# discard an otherwise valid profile or create new items.
+	hero.looks.fill("")
+	var looks = state.get("looks",[])
+	if looks is Array and looks.size()==hero.looks.size():
+		for slot in looks.size():
+			if looks[slot] is String:
+				hero.looks[slot] = looks[slot]
+	hero.refresh_outfit()
 	world.run.loot.dry = clampi(state.dry,0,2)
 	world.travel(true)
 	return true
@@ -93,6 +102,7 @@ func save() -> bool:
 				bag.counts.erase(id)
 				bag.cells[bag.cells.find(id)] = ""
 	var state := {"version":VERSION,"serial":sequence+1,"career":hero.career.snapshot(),"bag":bag,"dry":world.run.loot.dry}
+	state.looks = hero.looks.duplicate()
 	if not hero.bag.valid(bag) or not hero.career.valid(state.career):
 		warning = "Не удалось проверить сохранение"
 		return false

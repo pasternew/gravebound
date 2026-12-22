@@ -3,6 +3,12 @@ extends AnimatedSprite2D
 const Pose = preload("res://actors/poses.gd")
 const SHEET := preload("res://art/warden.png")
 const M = Pose.Motion
+const COSTUMES = preload("res://art/wardrobe.res")
+var appearance: Array[String] = []
+var kit := PackedInt32Array()
+var originals := {}
+var previews := {}
+var dressed := false
 var cycle := 0.0
 var heading := 2
 var motion := M.IDLE
@@ -48,17 +54,66 @@ func update_pose(next: int, direction: int, dt: float, distance: float, roll_fra
 	cycle = fposmod(cycle,1.0)
 	var row: int = Pose.START[motion] + int(cycle*Pose.COUNTS[motion])
 	frame = row*Pose.DIRECTIONS + heading
+	_sync_frame()
 
 func show_action(row: int, direction: int) -> void:
 	var kind: int = get_parent().combat.weapon.kind
 	if kind not in [0,18,23] and (row<44 or row>=50):
 		animation = &"arsenal"
 		offset = -Pose.PIVOT
-		frame = (row if row<44 else 36+row%8)*8+direction
+		frame = (row if row<44 else 36+(row-50)%8)*8+direction
+		_sync_frame()
 		return
 	animation = &"combat"
 	offset = -Pose.PIVOT-Vector2(16,16)
 	frame = row*8+direction
+	_sync_frame()
+
+func grip(off_hand := false) -> Vector2:
+	var index := frame
+	if animation!=&"default":
+		var row := frame/8
+		if row>=50:
+			row = 36+(row-50)%8
+		index = (38+row)*8+frame%8
+	return COSTUMES.secondary[index] if off_hand else COSTUMES.primary[index]
+
+func dress(ids: Array[String]) -> void:
+	if ids==appearance:
+		return
+	for set_name_key in originals:
+		var saved: Dictionary = originals[set_name_key]
+		for i in saved:
+			sprite_frames.set_frame(set_name_key,i,saved[i])
+	originals.clear()
+	appearance = ids.duplicate()
+	kit = COSTUMES.variants(ids)
+	dressed = kit.count(0)<kit.size()
+	_sync_frame()
+
+func _sync_frame() -> void:
+	if not dressed:
+		return
+	if not originals.has(animation):
+		originals[animation] = {}
+	var saved: Dictionary = originals[animation]
+	if saved.has(frame):
+		return
+	var row := frame/8
+	if animation==&"arsenal":
+		row += 38
+	var image: Image = COSTUMES.compose(kit,row,frame%8,animation==&"combat")
+	saved[frame] = sprite_frames.get_frame_texture(animation,frame)
+	sprite_frames.set_frame(animation,frame,ImageTexture.create_from_image(image))
+
+func outfit_texture(ids: Array, row: int,direction: int,armed := false) -> Texture2D:
+	var key := "|".join(ids)+"|%d"%[row*8+direction+ (704 if armed else 0)]
+	if not previews.has(key):
+		if previews.size()>=80:
+			previews.erase(previews.keys()[0])
+		var image: Image = COSTUMES.compose(COSTUMES.variants(ids),row,direction,armed)
+		previews[key] = ImageTexture.create_from_image(image)
+	return previews[key]
 
 func trail() -> void:
 	var ghost := Sprite2D.new()

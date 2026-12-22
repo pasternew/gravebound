@@ -160,6 +160,12 @@ func armor() -> void:
 		bag.restore(fresh)
 		supply()
 		var items: Array = Forge.SETS[group]
+		var slots := {}
+		for id in items:
+			var item = DB.ITEMS[id]
+			expect(not slots.has(item.slot) and Forge.group_for(id)==group,"distinct slot in set "+id)
+			slots[item.slot] = true
+		expect(slots.size()==10,"complete set "+group)
 		for n in 5:
 			var id: String = items[n]
 			if not bag.total(id):
@@ -197,12 +203,57 @@ func armor() -> void:
 		if not bag.total(id):
 			bag.add(id)
 		var index: int = bag.cells.find(id)
+		expect(bag.activate(index),"wear "+id)
+		for key in DB.ITEMS[id].bonuses:
+			expect(DB.LABELS.has(key) and hero.bonus(key)==DB.ITEMS[id].bonuses[key],"base stat "+key+" "+id)
+		expect(bag.activate(bag.cells.find(id)),"remove "+id)
+		index = bag.cells.find(id)
 		for i in 10:
 			purchase(index,0)
 		var key: String = Forge.AWAKEN[id].keys()[0]
-		var passive: int = Forge.AWAKEN[id][key]
-		expect(bag.activate(index) and hero.bonus(key)==passive,"awaken "+id)
+		var passive: int = Forge.AWAKEN[id][key]+DB.ITEMS[id].bonuses.get(key,0)
+		expect(DB.LABELS.has(key) and bag.activate(index) and hero.bonus(key)==passive,"awaken "+id)
+		var wearing: Dictionary = bag.snapshot()
+		expect(bag.restore(wearing) and bag.snapshot()==wearing and hero.bonus(key)==passive,"retain passive "+id)
 		expect(bag.activate(bag.cells.find(id)) and hero.bonus(key)==0,"detach "+id)
+
+func auras() -> void:
+	const Strike = preload("res://combat/strike.gd")
+	for id in ["thunder","plague","frost"]:
+		expect(bag.add(id) and bag.activate(bag.cells.find(id)),"wear passive "+id)
+	var close: Node = world.sentries[0]
+	var far: Node = world.sentries[1]
+	var homes := [close.home,far.home]
+	close.position = hero.position+Vector2(36,0)
+	hero.pulse_aura()
+	expect(close.box.conditions.effects.is_empty(),"no hostile aura in haven")
+	world.travel(false)
+	stats.invulnerable = 10
+	close.home = hero.position+Vector2(36,0)
+	far.home = hero.position+Vector2(90,0)
+	close.restore()
+	far.restore()
+	await ticks(63)
+	expect(close.box.conditions.has("poison") and close.box.conditions.has("slow"),"both auras after first pulse")
+	expect(far.box.conditions.effects.is_empty(),"aura range")
+	await ticks(60)
+	expect(close.vitals.health<close.vitals.max_health and close.box.conditions.has("freeze"),"poison damage and frost stacking")
+	expect(close.box.receive(Strike.new(hero,Vector2.RIGHT,12,0)) and far.vitals.health==far.vitals.max_health,"no discharge on ordinary hit")
+	var crit := Strike.new(hero,Vector2.RIGHT,24,0)
+	crit.critical = true
+	expect(close.box.receive(crit) and far.vitals.health<far.vitals.max_health,"critical discharge")
+	expect(not close.box.conditions.has("freeze"),"lightning shatters ice")
+	expect(bag.restore(fresh),"detach aura gear")
+	close.restore()
+	far.restore()
+	hero.pulse_aura()
+	expect(close.box.conditions.effects.is_empty(),"no aura after unequip")
+	crit = Strike.new(hero,Vector2.RIGHT,24,0)
+	crit.critical = true
+	expect(close.box.receive(crit) and far.vitals.health==far.vitals.max_health,"no discharge after unequip")
+	close.home = homes[0]
+	far.home = homes[1]
+	world.travel(true)
 
 func corruption() -> void:
 	var baseline: Dictionary = bag.snapshot()
@@ -271,16 +322,22 @@ func run() -> void:
 	bag.rng.seed = 701
 	panel = scene.pack
 	smith = panel.smith
+	loot = world.run.loot
 	fresh = bag.snapshot()
 	isolate_combat()
 	scene.play()
 	await ticks(10)
-	overflow()
-	weapon()
-	all_branches()
-	armor()
-	corruption()
-	await interface_test()
+	await auras()
+	if "--catalog" in OS.get_cmdline_user_args():
+		check_catalog()
+		armor()
+	else:
+		overflow()
+		weapon()
+		all_branches()
+		armor()
+		corruption()
+		await interface_test()
 	world.arena.sound.silence()
 	OS.delay_msec(130)
 	print("Tempering: ",checks," checks, ",failures," failures")

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "kilt"
+title = "Килт горца"
+slot = 4
+rarity = 1
+icon = 37
+bonuses = {"melee":7,"energy":12}
+style = -1

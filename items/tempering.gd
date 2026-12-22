@@ -4,9 +4,9 @@ extends RefCounted
 const DB = preload("res://items/catalog.gd")
 const KINDS := [0,18,23]
 const SETS := {
-	"Странник":["hood","mantle","shoes","tunic","amulet"],
-	"Берсерк":["helm","mail","boots","gloves","linen","pack"],
-	"Некромант":["crown","cloak","mask","pants","ring"]
+	"Странник":["hood","mantle","shoes","tunic","amulet","hide","greaves","thunder","plague","quiver"],
+	"Берсерк":["helm","mail","boots","gloves","linen","pack","frost","kilt","veil","scarf"],
+	"Некромант":["crown","cloak","mask","pants","ring","vest","ribs","wisp","mitts","lantern"]
 }
 const SET_EFFECTS := {
 	"Странник":[{"speed":15},{"radius":32},{"chest":1}],
@@ -34,7 +34,12 @@ const AWAKEN := {
 	"pants":{"haste":6},"boots":{"execution":13},"gloves":{"crit_damage":18},
 	"mask":{"leech":3},"pack":{"experience":20},"ring":{"barrier":20},
 	"helm":{"berserk":18},"amulet":{"ability":12},"crown":{"summon":20},
-	"mantle":{"duration":22},"tunic":{"cdr":7},"shoes":{"radius":35}
+	"mantle":{"duration":22},"tunic":{"cdr":7},"shoes":{"radius":35},
+	"vest":{"summon":16},"frost":{"barrier":26},"hide":{"physical":10},
+	"ribs":{"blood":25},"kilt":{"berserk":21},"greaves":{"drain":2},
+	"wisp":{"magic":11},"mitts":{"ice":20},"thunder":{"haste":7},
+	"plague":{"execution":16},"veil":{"pierce":13},"quiver":{"ranged":15},
+	"lantern":{"experience":19},"scarf":{"speed":10}
 }
 const OPS := ["Закалить","Зачаровать","Перековать","Редкость","Руна","Эволюция"]
 const MILESTONES := ["+5  •  Критический шанс +4%","+10  •  Откат приёма −12%","+15  •  Пробитие +15%","+20  •  Вампиризм +3%"]

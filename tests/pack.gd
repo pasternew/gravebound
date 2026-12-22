@@ -94,13 +94,37 @@ func test_menu() -> void:
 	await press("pause")
 	await ticks(5)
 
-func test_gear() -> void:
-	expect(DB.ITEMS.size()>=28,"database")
+func check_catalog() -> void:
+	expect(DB.ITEMS.size()>=45,"database")
 	var icons := {}
+	var silhouettes := {}
+	var slots := PackedInt32Array()
+	slots.resize(10)
+	var atlas := DB.ATLAS.get_image()
+	expect(atlas!=null and not atlas.is_empty(),"imported icon atlas")
+	if not atlas:
+		return
 	for key in DB.ITEMS:
 		var item = DB.ITEMS[key]
 		expect(item.id==key and not icons.has(item.icon),"identity "+key)
 		icons[item.icon] = true
+		var rect := Rect2i(item.icon%8*32,item.icon/8*32,32,32)
+		expect(Rect2i(Vector2i.ZERO,atlas.get_size()).encloses(rect),"atlas tile "+key)
+		if item.slot>=0 and item.slot<10:
+			slots[item.slot] += 1
+			expect(key in loot.tiers[item.rarity],"available from loot "+key)
+			var tile := atlas.get_region(rect)
+			var shape := PackedByteArray()
+			for y in 32:
+				for x in 32:
+					shape.append(int(tile.get_pixel(x,y).a>0))
+			expect(tile.get_used_rect().get_area()>100 and not silhouettes.has(hash(shape)),"distinct silhouette "+key)
+			silhouettes[hash(shape)] = true
+	for i in 10:
+		expect(slots[i]>=3,"at least three garments in slot "+str(i))
+
+func test_gear() -> void:
+	check_catalog()
 	await press("inventory")
 	await ticks(4)
 	expect(paused and panel.visible,"tab")

@@ -45,6 +45,12 @@ func reset_at(pos: Vector2) -> void:
 	hero.position = pos
 	hero.velocity = Vector2.ZERO
 
+func wear_starter() -> void:
+	if "--dressed" in OS.get_cmdline_user_args():
+		for id in ["hood","linen","pants","pack"]:
+			expect(hero.bag.activate(hero.bag.cells.find(id)),"wear "+id)
+		expect(hero.view.dressed,"starter outfit")
+
 func keyboard(key: Key, down: bool) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = key

@@ -87,6 +87,7 @@ func run() -> void:
 	pin_mouse = true
 	scene.play()
 	await ticks(65)
+	wear_starter()
 	var spells = hero.spells
 	expect(not spells.cast(0),"sanctuary")
 	hero.gain_xp(2350)

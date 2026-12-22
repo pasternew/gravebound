@@ -138,6 +138,7 @@ func travel(to_haven: bool, expedition := false) -> void:
 	player.roll_delay = 0
 	player.roll_buffer = 0
 	player.hit_time = 0
+	player.aura_clock = 0
 	player.state = 0
 	player.facing = 2
 	player.position = HAVEN if to_haven else SEAL

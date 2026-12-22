@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "frost"
+title = "Меха метели"
+slot = 2
+rarity = 3
+icon = 34
+bonuses = {"chill":1,"ice":14,"mana":18}
+style = -1

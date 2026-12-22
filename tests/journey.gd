@@ -79,6 +79,7 @@ func run() -> void:
 		InputMap.action_erase_events(action)
 	current_scene.play()
 	await ticks(92)
+	wear_starter()
 	await snap("arrival")
 	Input.action_press("move_up")
 	await ticks(38)

@@ -81,7 +81,7 @@ func receive(hit) -> bool:
 		var leech: float = hero.bonus("leech")+hit.vamp+(8 if hit.element==&"blood" else 0)
 		if leech>0:
 			hero.vitals.heal(damage*minf(0.45,leech*0.01))
-		if hit.element==&"lightning":
+		if hit.element==&"lightning" or (hit.critical and hero.bonus("storm")>0):
 			_discharge(raw,conditions.has("freeze"))
 	if vitals.health>0:
 		_inflict(hit,raw)

@@ -14,23 +14,7 @@ func _initialize() -> void:
 			var behind := dir.y < -0.5
 			if not behind:
 				body()
-			var hand := grip+Vector2(16,16)
-			var frame := row%12
-			if row<12:
-				var side := 1 if dir.x>=0 else -1
-				var angle: float = [-0.4,-0.85,-1.34,-1.72,-1.02,-0.32,0.43,1.21,1.01,0.58,0.1,-0.32][frame]
-				sword(hand,dir.rotated(side*angle),26)
-			elif row<24:
-				bow(hand,dir,[0,3,7,11,4,0,0,0,0,0,0,0][frame],frame<5,13)
-			elif row<36:
-				var angle: float = [-0.2,-0.3,-0.6,-0.85,-0.35,0.1,0.18,0.16,0.12,0,-0.1,-0.2][frame]
-				staff(hand,Vector2(angle if dir.x<0 else -angle,-1).lerp(dir,0.48 if frame in [4,5,6,7] else 0.15).normalized(),17)
-			elif row<44:
-				sword(hand,Vector2(0.35+0.07*(row-36),-1).normalized(),23)
-			elif row>=58:
-				staff(hand,Vector2(0.12+0.05*(row-58),-1).normalized(),18)
-			elif row>=50:
-				bow(hand,dir.rotated((row-53)*0.07),0,false,15)
+			armament(row,dir)
 			if behind:
 				body()
 			var rect := canvas.img.get_used_rect()
@@ -47,6 +31,25 @@ func _initialize() -> void:
 
 func body() -> void:
 	canvas.img.blend_rect(p.img,Rect2i(0,0,64,64),Vector2i(16,16))
+
+func armament(row: int, dir: Vector2) -> void:
+	var hand := grip+Vector2(16,16)
+	var frame := row%12
+	if row<12:
+		var side := 1 if dir.x>=0 else -1
+		var angle: float = [-0.4,-0.85,-1.34,-1.72,-1.02,-0.32,0.43,1.21,1.01,0.58,0.1,-0.32][frame]
+		sword(hand,dir.rotated(side*angle),26)
+	elif row<24:
+		bow(hand,dir,[0,3,7,11,4,0,0,0,0,0,0,0][frame],frame<5,13)
+	elif row<36:
+		var angle: float = [-0.2,-0.3,-0.6,-0.85,-0.35,0.1,0.18,0.16,0.12,0,-0.1,-0.2][frame]
+		staff(hand,Vector2(angle if dir.x<0 else -angle,-1).lerp(dir,0.48 if frame in [4,5,6,7] else 0.15).normalized(),17)
+	elif row<44:
+		sword(hand,Vector2(0.35+0.07*(row-36),-1).normalized(),23)
+	elif row>=58:
+		staff(hand,Vector2(0.12+0.05*(row-58),-1).normalized(),18)
+	elif row>=50:
+		bow(hand,dir.rotated((row-53)*0.07),0,false,15)
 
 func stroke(a: Vector2,b: Vector2,c: String,w := 1) -> void:
 	canvas.line(a.x,a.y,b.x,b.y,c,w)

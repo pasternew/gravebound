@@ -178,7 +178,7 @@ func joint(lateral: float, forward: float, up: float) -> Vector2:
 	var q := right*lateral + face*(depth+lean*up/32)
 	return Vector2(32+q.x,34-height+q.y*0.61-z).round()
 
-func limb(side: int, leg: bool) -> void:
+func joints(side: int, leg: bool) -> PackedVector2Array:
 	var swing := step*side
 	var raised := maxf(0,cos(phase)*side)*lift - (0.0 if rolling else height)
 	var a: Vector2
@@ -205,6 +205,12 @@ func limb(side: int, leg: bool) -> void:
 				grip = b
 			elif action>=12 and action<24:
 				b = joint(side*3,6-extend*7,15+extend*6)
+	return PackedVector2Array([a,b])
+
+func limb(side: int, leg: bool) -> void:
+	var points := joints(side,leg)
+	var a := points[0]
+	var b := points[1]
 	p.line(a.x,a.y,b.x,b.y,INK,7)
 	p.line(a.x,a.y,b.x,b.y,STEEL[0],5)
 	p.line(a.x-1,a.y-1,b.x-1,b.y-1,STEEL[1],3)

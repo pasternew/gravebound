@@ -3,7 +3,6 @@ extends Node2D
 const ARMS := preload("res://art/arms.png")
 const Pose = preload("res://actors/poses.gd")
 const A = preload("res://combat/arsenal.gd")
-const GRIPS = preload("res://combat/arsenal_grips.gd")
 const SHEET := preload("res://art/arsenal.png")
 var fighter: Node
 var hero: CharacterBody2D
@@ -25,7 +24,7 @@ func _draw() -> void:
 			if not A.BASE.has(kind):
 				return
 			var right := 1 if Pose.heading(hero.facing).x>=0 else -1
-			var hand := Vector2(right*8,-13)
+			var hand: Vector2 = hero.view.grip()
 			var pivot: Vector2 = [Vector2(9,22),Vector2(19,17),Vector2(13,20)][fighter.weapon.style]
 			var rect := Rect2(hand-Vector2(right*pivot.x,pivot.y),Vector2(right*32,32))
 			if right<0:
@@ -64,28 +63,23 @@ func draw_equipment(kind: int,d: Vector2) -> void:
 	var row: int = fighter.pose_index()
 	if fighter.phase==fighter.Phase.STAGGER:
 		return
-	var at := Vector2(8,-13)
+	var at: Vector2 = hero.view.grip()
 	var angle := -0.85
 	var phase := row%12
 	var side := 1 if d.x>=0 else -1
 	if row<0:
 		if Pose.heading(hero.facing).x<0:
-			at.x *= -1
 			angle = PI-angle
 	elif row>=36:
-		at = GRIPS.HAND[36+row%8][Pose.direction(d)]
 		angle = d.angle()-side*(0.0 if kind==17 else 1.15)
 	else:
-		at = GRIPS.HAND[row][Pose.direction(d)]
 		angle = d.angle()
 		var swing: float = [-0.38,-0.75,-1.2,-1.6,-0.65,-0.1,0.44,1.08,1.18,0.93,0.72,0.53][phase]
 		if kind in [3,5,10,15,17,27]:
-			at += d*([0,-2,-4,-5,2,6,9,7,5,2,0,0][phase])
 			swing *= 0.12
 		elif kind in [1,8,9]:
 			swing *= 1.28
 		elif kind in [19,20,21,22]:
-			at -= d*([0,0,0,0,5,3,1,0,0,0,0,0][phase])
 			swing = -0.18 if phase==4 else (0.32 if phase in [9,10] else 0.0)
 		elif kind in [24,25,26]:
 			swing *= 0.32
@@ -100,7 +94,7 @@ func draw_equipment(kind: int,d: Vector2) -> void:
 			draw_line(tip,tip+d*9,Color.WHITE,3)
 	var source := Rect2(kind%6*64,kind/6*64,64,64)
 	for hand in (2 if kind in [4,15,16,27] else 1):
-		var other := Vector2(-at.x,at.y-3) if row<0 else Vector2(-side*6,clampf(at.y-3,-22,-12))
+		var other: Vector2 = hero.view.grip(true)
 		draw_set_transform(at.round() if not hand else other.round(),angle+hand*side*1.1)
 		draw_texture_rect_region(SHEET,Rect2(-16,-32,64,64),source)
 		draw_set_transform(Vector2.ZERO)

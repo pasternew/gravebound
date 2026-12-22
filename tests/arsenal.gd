@@ -25,6 +25,13 @@ func run() -> void:
 	pin_mouse = true
 	scene.play()
 	await ticks(60)
+	var dressed := "--dressed" in OS.get_cmdline_user_args()
+	if dressed:
+		for id in ["helm","vest","mantle","pants","shoes","pack"]:
+			if not hero.bag.cells.has(id):
+				expect(hero.bag.add(id),"add "+id)
+			expect(hero.bag.activate(hero.bag.cells.find(id)),"wear "+id)
+		expect(hero.view.dressed,"composite weapon test")
 	target.vitals.max_health = 1000
 	target.box.resolved.connect(_collect)
 	expect(hero.view.sprite_frames.get_frame_count("arsenal")==352,"weapon pose atlas")
@@ -40,7 +47,8 @@ func run() -> void:
 			await exercise(kind,move)
 		if video:
 			DirAccess.make_dir_recursive_absolute("res://captures")
-			expect(sheet.save_png("res://captures/arsenal_"+move+".png")==OK,"write contact sheet")
+			var prefix := "dressed_" if dressed else "arsenal_"
+			expect(sheet.save_png("res://captures/"+prefix+move+".png")==OK,"write contact sheet")
 	world.travel(true)
 	expect(fighter.forms.waves.is_empty() and hero.spells.allies.is_empty() and live_bolts()==0,"clean arena")
 	field.sound.silence()

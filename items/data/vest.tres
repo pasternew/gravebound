@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "vest"
+title = "Жилет лесничего"
+slot = 1
+rarity = 1
+icon = 33
+bonuses = {"ranged":6,"luck":3}
+style = -1

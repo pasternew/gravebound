@@ -16,8 +16,8 @@ func jewel(x,y,w,c) -> void:
 	p.dot(x,y,W)
 
 func _initialize() -> void:
-	var atlas := Pixels.new(256,128)
-	for i in 30:
+	var atlas := Pixels.new(256,192)
+	for i in 47:
 		p = Pixels.new(32,32)
 		icon(i)
 		var src := p.img.duplicate() as Image
@@ -233,3 +233,212 @@ func icon(i: int) -> void:
 			else:
 				jewel(16,17,4,Y)
 				p.box(15,16,2,4,DARK)
+		30: # Lunar ore
+			for j in 3:
+				var x: int = [17,9,20][j]
+				var y: int = [11,20,20][j]
+				p.poly([x-7,y+3,x-5,y-3,x+1,y-7,x+7,y-4,x+8,y+5,x-3,y+6],H)
+				p.poly([x-7,y+3,x-5,y-3,x+1,y-7,x+5,y-4,x-2,y+2],S)
+				p.line(x-4,y-2,x+1,y-6,W)
+				p.line(x-2,y+3,x+6,y-3,M)
+				p.line(x-2,y+4,x+6,y+4,DARK)
+		31: # Wandering soul
+			p.poly([4,12,10,16,16,3,17,12,24,7,23,16,28,12,25,24,16,29,7,24],"6843b8")
+			p.poly([7,16,13,19,17,8,18,18,25,13,21,24,15,27,10,24],"2399bb")
+			p.oval(16,20,6,5,M)
+			p.oval(15,19,4,3,W)
+			for x in [13,18]:
+				p.box(x,19,2,3,"25436d")
+			p.line(9,7,9,10,M)
+			p.dot(24,4,W)
+		32: # Eight-pointed royal relic
+			for side in [-1,1]:
+				p.line(16,16,16+side*9,7,B,4)
+				p.line(16,16,16+side*9,25,B,4)
+			p.poly([4,16,13,13,16,3,19,13,28,16,19,19,16,29,13,19],G)
+			p.line(16,5,16,25,Y)
+			p.line(6,16,26,16,Y)
+			jewel(16,16,6,Y)
+			jewel(16,16,4,"ea4434")
+		33: # Forest vest with cross lacing
+			p.poly([7,5,12,4,16,12,20,4,25,5,23,11,26,15,24,28,17,26,16,23,14,26,7,28,6,15,9,11],"225248")
+			for s in [-1,1]:
+				p.line(16+s*6,7,16+s*5,25,"348260",3)
+				p.line(16+s*8,6,16+s*6,11,"63b57a")
+				p.line(16+s*5,5,16,15,"915136",2)
+				p.line(16+s*5,5,16,13,Y)
+				p.line(16+s*8,20,16+s*5,22,"142e36")
+				for k in 3:
+					p.line(16+s*2,15+k*3,16-s*2,17+k*3,"e8b575")
+		34: # Fur-lined ice mantle
+			p.poly([8,10,23,10,29,27,23,24,20,29,16,15,11,29,9,23,3,25],"305cac")
+			for s in [-1,1]:
+				p.line(16+s*5,12,16+s*9,23,"5ca9e9",3)
+				p.line(16+s*7,12,16+s*11,24,"b4f4ff")
+			p.poly([4,14,8,8,24,8,28,14,23,13,22,18,16,14,10,18,9,14],"63bcf5")
+			p.oval(16,8,9,4,"254073")
+			for k in 9:
+				var x := 6+k*2
+				var y := 10-absi(k-4)
+				p.oval(x,y,3,3,"8fbee4")
+				p.oval(x,y-1,2,2,W)
+			jewel(16,13,3,M)
+		35: # Leather cuirass with bandolier
+			p.poly([6,8,11,5,15,10,21,5,26,8,23,17,23,27,8,27,8,17],B)
+			for j in 3:
+				p.line(9,16+j*4,22,16+j*4,"62273a",3)
+				p.line(9,15+j*4,22,15+j*4,"e69b4a")
+			for s in [-1,1]:
+				p.oval(16+s*9,10,5,4,"b55633")
+				p.line(16+s*7,7,16+s*12,10,"ffba56")
+			p.line(23,7,8,25,"4c2031",4)
+			p.line(22,6,7,24,"97543c")
+			for k in 5:
+				p.box(20-k*3,9+k*3,2,2,Y)
+		36: # Ribbed crimson cuirass
+			p.poly([5,8,10,6,16,10,22,6,27,8,23,15,22,25,16,29,10,25,9,15],"981f42")
+			for s in [-1,1]:
+				var x: int = 16+s*10
+				p.oval(x,10,4,4,"bd3145")
+				p.line(x,9,x+s*2,4,"eee2bd",2)
+				for j in 4:
+					p.line(16,14+j*3,16+s*(8-j),11+j*3,"672039",2)
+					p.line(16,13+j*3,16+s*(8-j),10+j*3,"ffe6ba",2)
+					p.dot(16+s*(7-j),11+j*3,W)
+			p.line(16,11,16,24,"bc9e87",2)
+			jewel(16,12,3,"ff4e3e")
+		37: # Highland kilt
+			for x in [10,21]:
+				p.box(x-3,18,6,10,H)
+				p.line(x-2,18,x-2,27,S)
+			p.poly([8,5,23,5,28,23,5,23],"ab2f39")
+			for j in 4:
+				p.line(10+j*4,8,8+j*5,22,"63233a",2)
+				p.line(11+j*4,8,9+j*5,22,"e95539")
+			for j in 3:
+				p.line(8-j,12+j*4,24+j,12+j*4,"592439",2)
+				p.line(8-j,13+j*4,24+j,13+j*4,"ea8744")
+			p.box(7,5,18,5,"482233")
+			p.box(13,5,6,5,G)
+			p.box(14,6,4,3,"643541")
+			p.line(14,6,17,6,Y)
+		38: # Overlapping plate greaves
+			p.box(6,4,20,7,"34437a")
+			p.box(6,5,20,2,G)
+			for x in [10,22]:
+				p.box(x-4,9,8,19,"243269")
+				p.line(x-3,9,x-3,26,"488aff",2)
+				for j in 3:
+					var y := 11+j*5
+					p.poly([x-5,y-2,x+4,y-2,x+3,y+2,x,y+5,x-4,y+2],H)
+					p.poly([x-4,y-2,x+3,y-2,x+2,y+1,x,y+3,x-3,y+1],S)
+					p.line(x-4,y-2,x-1,y+1,W)
+					p.dot(x,y+2,Y)
+			jewel(16,6,2,"37c2ff")
+		39: # Winged spectral boots
+			for j in 2:
+				var x := 8+12*j
+				var y := 24-4*j
+				p.poly([x-2,y-13,x+5,y-15,x+5,y+3,x-3,y+3,x-6,y-1,x-1,y-2],"158ea9")
+				p.line(x-1,y-11,x-1,y-2,M)
+				p.line(x-5,y-2,x-2,y+1,M,2)
+				p.line(x-3,y-11,x+4,y-12,Y,2)
+				for n in 3:
+					p.line(x+3,y-8+n*3,x+8-n,y-13+n*4,"3ed5d0",2)
+					p.line(x+3,y-9+n*3,x+8-n,y-14+n*4,W)
+				jewel(x+2,y-4,2,M)
+		40: # Winter mittens
+			for j in 2:
+				var x := 9+14*j
+				var y := 14-3*j
+				p.oval(x,y,5,7,"a11d3d")
+				p.oval(x-4,y+2,2,3,"dd3e4c")
+				p.line(x-2,y-4,x+2,y-5,"ef6173")
+				p.line(x-2,y-3,x-2,y,"e33c52")
+				for n in 4:
+					p.oval(x-4+3*n,y+8+n%2,2,2,"c89687")
+					p.oval(x-4+3*n,y+7+n%2,2,1,W)
+				p.line(x-4,y+4,x+4,y+4,G)
+				p.dot(x,y+2,Y)
+		41: # Storm gauntlet
+			p.oval(16,16,9,8,"523399")
+			for j in 4:
+				var x := 10+j*4
+				var y := 5+absi(j-1)
+				p.line(x,13,x+1,y,DARK,5)
+				p.line(x,13,x+1,y,"9667ff",3)
+				p.box(x,y,2,2,W)
+				p.box(x-1,y+3,3,1,"433076")
+			p.line(5,13,10,20,"805ce5",4)
+			p.line(4,11,5,15,"d5beff")
+			p.poly([7,21,24,21,26,28,6,28],"392466")
+			p.line(7,22,24,22,G,2)
+			p.poly([17,11,22,11,18,15,22,15,13,24,15,18,11,18],G)
+			p.line(18,11,13,17,Y)
+			p.line(19,16,15,20,Y)
+		42: # Plague mask
+			p.poly([3,14,10,6,20,4,28,11,25,22,17,25,6,19],"c9a072")
+			p.line(5,12,12,7,Y,2)
+			p.line(17,7,23,10,"95604b")
+			for x in [10,22]:
+				p.oval(x,14,5,5,"67333b")
+				p.oval(x,14,4,4,DARK)
+				p.oval(x,14,3,3,"168467")
+				p.oval(x-1,13,1,1,"aaff91")
+			p.poly([15,12,20,17,15,24,6,29,11,22],"342538")
+			p.line(16,14,12,22,"855054",2)
+			p.line(12,21,9,25,"b6825d")
+			for x in [11,13,15]:
+				p.dot(x,35-x,Y)
+		43: # Knotted outlaw bandana
+			p.poly([20,13,22,7,29,3,27,10,23,14,29,20,24,19],"ad193e")
+			p.line(23,10,27,6,"ff6745")
+			p.poly([4,10,12,13,21,11,25,16,18,21,15,28,6,20],"981331")
+			p.poly([4,10,13,12,20,10,23,14,14,23,6,18],"db2340")
+			p.line(5,11,13,14,"ff7652",2)
+			p.line(13,14,20,12,"ff7652")
+			p.line(7,16,13,18,"b4173b")
+			p.line(13,19,20,15,"ff593a")
+			jewel(22,13,2,Y)
+		44: # Archer's quiver
+			for k in 3:
+				var x := 13+k*6
+				var y := 5+absi(k-1)*2
+				p.line(x,y,x-5,18,G,2)
+				p.line(x,y,x-2,y+4,S,4)
+				p.line(x+1,y-2,x-2,y+4,W)
+			p.poly([9,10,23,15,15,28,6,26],"5b2b33")
+			p.line(11,14,7,24,"a15a3a",2)
+			p.line(9,11,23,16,G,3)
+			p.line(8,10,23,15,Y)
+			p.line(6,25,15,27,G,2)
+			jewel(14,19,2,"a5ec84")
+		45: # Spirit lantern
+			p.oval(16,7,4,4,G)
+			p.oval(16,7,2,2,DARK)
+			p.poly([6,12,26,12,23,25,9,25],"146951")
+			p.oval(16,19,6,6,"16bd75")
+			p.poly([12,18,15,20,18,13,18,18,21,17,19,23,13,23],"bcff9f")
+			p.oval(16,21,2,2,W)
+			p.poly([5,13,10,8,22,8,27,13],"a44b2e")
+			for s in [-1,1]:
+				p.line(16+s*8,12,16+s*6,25,G,2)
+				p.line(16+s*4,12,16+s*3,25,"925131")
+				p.line(16+s*5,9,16+s*9,12,Y)
+			p.line(6,13,26,13,Y)
+			p.box(8,25,17,3,"a94d2f")
+			p.line(8,25,24,25,Y)
+			jewel(16,10,2,"45ffe5")
+		46: # Striped pilgrim's scarf
+			p.poly([17,13,24,10,28,22,25,21,24,26,20,22],"cd6830")
+			p.poly([11,13,19,16,15,24,7,29,8,25,4,26],"ec9b34")
+			p.line(13,17,9,24,Y,2)
+			for j in 2:
+				p.line(8+j*2,20-j*2,14+j*2,24-j*2,"713435")
+				p.line(21,19-j*2,26,17-j*2,"683130")
+			p.oval(15,11,11,7,"ce682c")
+			p.oval(15,10,10,6,"ffc043")
+			p.oval(15,9,8,4,"813136")
+			p.oval(15,9,6,3,DARK)
+			p.line(6,12,13,15,Y,2)
+			p.line(13,15,21,13,Y)
