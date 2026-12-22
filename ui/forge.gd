@@ -3,6 +3,16 @@ extends "res://ui/panel.gd"
 const Forge = preload("res://items/tempering.gd")
 const DB = preload("res://items/catalog.gd")
 const Arsenal = preload("res://combat/arsenal.gd")
+const SOURCES := {
+	"ore":"Лунная руда • латники",
+	"gold":"Золото • враги и сундуки",
+	"bone":"Костяной осколок • обычные враги",
+	"shard":"Кристалл ночи • элита и босс",
+	"relic":"Осколок трона • Король костей",
+	"soul":"Душа врага • элитные враги",
+	"dust":"Звёздная пыль • разбор снаряжения"
+}
+const SERVICE := ["Закалить","Зачаровать","Перековать","Поднять редкость","Вставить руну","Выбрать путь"]
 const BACK := Rect2(512,17,103,30)
 const BUY := Rect2(388,287,224,37)
 const PREV := Rect2(28,66,33,30)
@@ -143,29 +153,45 @@ func awakening() -> String:
 	var item: String = bag.cells[slot]
 	return "+10   •   "+effect_text(Forge.AWAKEN.get(item,{}))
 
+func preview_gain(state: Dictionary, weapon: bool) -> String:
+	var next := state.duplicate()
+	if op==0:
+		next.plus += 1
+	else:
+		next.rise += 1
+	var gear = DB.ITEMS[bag.cells[slot]] if slot<bag.END else null
+	if weapon:
+		var before: Resource = bag.weapon_at(slot)
+		var after := Forge.imbue(Arsenal.make(before.kind),gear,next)
+		return "Урон оружия   %.1f  →  %.1f"%[before.damage,after.damage]
+	var old: Dictionary = bag.bonuses_at(slot)
+	var new := Forge.bonuses(gear,next,false)
+	if op==3:
+		return "Урон +1%   Выносливость +2"
+	var line := "ОЗ  %+d → %+d"%[old.get("hp",0),new.hp]
+	if next.plus%5==0:
+		line += "     Броня  %d → %d"%[old.get("armor",0),new.armor]
+	return line
+
 func detail(state: Dictionary, weapon: bool) -> Array:
 	var plus: int = state.plus
 	match op:
 		0:
 			if plus>=(20 if weapon else 10):
 				return ["Предел +%d"%plus,"Максимальная закалка","" if weapon else awakening()]
-			if not weapon:
-				var gain := "Здоровье +2" + ("    Броня +1" if (plus+1)%5==0 else "")
-				return ["+%d   →   +%d"%[plus,plus+1],gain,awakening()]
-			var next: int = plus/5
-			return ["+%d   →   +%d"%[plus,plus+1],"Урон   +%d%%  →  +%d%%"%[Forge.growth(plus),Forge.growth(plus+1)],Forge.MILESTONES[next]]
+			return ["Закалка  +%d → +%d"%[plus,plus+1],preview_gain(state,weapon),Forge.MILESTONES[plus/5] if weapon else awakening()]
 		1:
-			return [Forge.ELEMENT[choice],Forge.POWERS[choice] if weapon else effect_text(Forge.WEAVE[choice]),"Заменяет предыдущие чары"]
+			return [Forge.ELEMENT[choice],Forge.POWERS[choice] if weapon else effect_text(Forge.WEAVE[choice]),"Заменит чары «%s»"%Forge.ELEMENT[state.enchant] if state.enchant>=0 else "Добавит эффект к предмету"]
 		2:
 			var current := "Модификатор отсутствует"
 			if state.affix:
 				current = "%s   %+d"%[DB.LABELS[state.affix],state.roll]
-			return ["Новая грань",current,"Случайная замена свойства"]
+			return ["Случайный бонус",current,"Заменит этот бонус случайным" if state.affix else "Добавит случайное свойство"]
 		3:
 			var rank: int = bag.rarity_at(slot)
 			if rank==5:
 				return [DB.RANKS[rank],"Высшая редкость","Свойства сохранены"]
-			return [DB.RANKS[mini(rank+1,5)],"Урон оружия +2" if weapon else "Урон +1%   Выносливость +2","Свойства сохраняются"]
+			return [DB.RANKS[rank+1],preview_gain(state,weapon),"Свойства сохраняются"]
 		4: return [Forge.RUNES[choice],effect_text(Forge.SIGILS[choice]),"Одна ячейка • заменяет руну"]
 		5: return [Forge.BRANCHES[choice],effect_text(Forge.EVOLUTIONS[choice]),"Смена пути заменяет бонус"]
 	return []
@@ -182,7 +208,8 @@ func _draw() -> void:
 	frame(Rect2(216,52,156,287))
 	frame(Rect2(373,52,250,287))
 	label("КУЗНИЦА",26,37,17,GOLD)
-	label("Q / E    Смена предмета",164,35,11,DIM)
+	label("Q / E   Сменить предмет",152,27,11,CREAM)
+	label("Улучшения сохраняются после забега",152,43,10,DIM)
 	DB.icon(self,27,Vector2(385,31),24)
 	label(str(bag.gold),402,36,13,GOLD)
 	button("К рюкзаку",BACK,BACK.has_point(cursor))
@@ -219,9 +246,9 @@ func _draw() -> void:
 	for line in rows:
 		middle(line,116,y,10,DIM,186)
 		y += mini(13,(330-213)/(rows.size()-1)) if dense else 13
-	middle("Работа",294,74,13,GOLD)
+	middle("Улучшения",294,74,13,GOLD)
 	for i in count():
-		button(Forge.OPS[i],action(i),i==op or i==hovering)
+		button(SERVICE[i],action(i),i==op or i==hovering)
 		if i==op:
 			draw_line(action(i).position+Vector2(14,29),action(i).end-Vector2(14,5),GOLD)
 	var lines := detail(state,kind>=0)
@@ -249,23 +276,34 @@ func _draw() -> void:
 		else:
 			middle(Arsenal.PASSIVES[kind],500,245,12,CREAM,227)
 		return
-	middle("Материалы",500,171,12,CREAM)
+	label("Стоимость",391,169,11,GOLD)
+	label("Есть / нужно",503,169,11,CREAM,102,HORIZONTAL_ALIGNMENT_RIGHT)
 	var bill: Dictionary = bag.cost(slot,op)
 	var i := 0
+	var hint := ""
+	var missing := ""
 	for key in bill:
-		var x := 393+i%2*112
-		var row := 193+i/2*27
+		var row := 182+i*17
 		var have: int = bag.total(key)
 		var enough: bool = have>=bill[key]
-		DB.icon(self,DB.ITEMS[key].icon,Vector2(x+9,row),22)
-		label("%d / %d"%[have,bill[key]],x+24,row+4,10,JADE if enough else RED,84)
-		if Rect2(x-2,row-11,110,23).has_point(cursor):
-			draw_rect(Rect2(x+20,row-10,90,20),BASE)
-			label(DB.ITEMS[key].title,x+22,row+4,10,GOLD,88)
+		if not enough and not missing:
+			missing = SOURCES[key]
+		if Rect2(385,row-8,225,17).has_point(cursor):
+			hint = SOURCES[key]
+			draw_rect(Rect2(385,row-8,225,17),Color("372636"))
+		DB.icon(self,DB.ITEMS[key].icon,Vector2(397,row),16)
+		label(DB.ITEMS[key].title,412,row+4,10,CREAM,109)
+		label("%d / %d"%[have,bill[key]],520,row+4,10,JADE if enough else RED,85,HORIZONTAL_ALIGNMENT_RIGHT)
 		i += 1
 	var why: String = bag.blocked(slot,op,choice)
-	if why:
-		middle(why,500,279,11,RED,233)
+	if hint:
+		middle(hint,500,279,11,GOLD,233)
 	elif flash>0:
-		middle("Готово",500,279,11,JADE)
-	button("Применить",BUY,not why)
+		middle("Улучшение применено",500,279,11,JADE)
+	elif why=="Не хватает ресурсов":
+		middle(missing,500,279,11,RED,233)
+	elif why:
+		middle(why,500,279,11,RED,233)
+	else:
+		middle("Наведите на материал для подсказки",500,279,10,DIM,233)
+	button("Не хватает ресурсов" if why=="Не хватает ресурсов" else SERVICE[op]+"  ·  %d зол."%bill.gold,BUY,not why)

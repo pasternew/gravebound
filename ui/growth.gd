@@ -19,6 +19,7 @@ var focus := 0
 var hover := -1
 var confirm := false
 var message := ""
+var arm_order: Array[int] = []
 
 func setup(actor: Node) -> void:
 	hero = actor
@@ -34,10 +35,25 @@ func _switch(i: int) -> void:
 	page = posmod(i,3)
 	mouse = Vector2(-1,-1)
 	focus = [0,hero.combat.weapon.kind,career.loadout[0]/6+career.loadout[0]%6*10][page]
+	if page==1:
+		_sort_arms()
+		focus = arm_order.find(hero.combat.weapon.kind)
 	hover = -1
 	message = ""
 	confirm = false
 	queue_redraw()
+
+func _sort_arms() -> void:
+	# Focus and hover are grid positions, while practice and upgrades use class IDs.
+	arm_order.clear()
+	var scores: Array[int] = []
+	for kind in Arsenal.TITLES.size():
+		arm_order.append(kind)
+		var slot: int = hero.bag.slot_for(kind)
+		var rarity: int = hero.bag.rarity_at(slot)
+		var plus: int = hero.bag.upgrades[slot].plus
+		scores.append((rarity*21+plus)*101+hero.mastery(kind))
+	arm_order.sort_custom(func(a,b): return a<b if scores[a]==scores[b] else scores[a]>scores[b])
 
 func _slot(i: int) -> Rect2:
 	match page:
@@ -71,7 +87,7 @@ func _buy() -> void:
 		career.reset()
 		confirm = false
 	elif page==1:
-		if not hero.combat.select_class(focus):
+		if not hero.combat.select_class(arm_order[focus]):
 			return
 	elif not career.study(_spell(focus)):
 		message = "Проверьте уровень и золото" if career.ranks[_spell(focus)]<5 else "Высший ранг"
@@ -154,7 +170,7 @@ func _draw() -> void:
 	var shown := focus if hover<0 else hover
 	match page:
 		0: _attributes()
-		1: _weapons(shown)
+		1: _weapons(arm_order[shown])
 		2: _book(_spell(shown))
 	if message:
 		frame(Rect2(184,330,272,27),TRIM,INK)
@@ -195,14 +211,25 @@ func _attributes() -> void:
 	button("Подтвердить сброс" if confirm else "Сбросить очки",BUY,confirm or BUY.has_point(mouse))
 
 func _weapons(id: int) -> void:
-	for i in 30:
+	middle("Редкость   ›   Закалка   ›   Мастерство",201,68,10,GOLD,336)
+	var equipped: Array = hero.bag.equipped_kinds()
+	for i in arm_order.size():
+		var kind := arm_order[i]
+		var slot: int = hero.bag.slot_for(kind)
+		var plus: int = hero.bag.upgrades[slot].plus
 		var r := _slot(i)
 		var c := r.get_center()
-		var tint := Color(Arsenal.HUES[i])
-		frame(r,GOLD if i==focus else (JADE if i==hover else TRIM.darkened(0.45)),INK.lerp(tint,0.17 if i in [focus,hover] else 0.06))
-		Arsenal.icon(self,i,c,38)
-		label(str(hero.mastery(i)),r.position.x+5,r.end.y-5,10,CREAM)
-		if i in hero.bag.equipped_kinds():
+		var tint: Color = DB.COLORS[hero.bag.rarity_at(slot)]
+		frame(r,GOLD if i==focus else (JADE if i==hover else tint.darkened(0.55)),INK.lerp(tint,0.17 if i in [focus,hover] else 0.06))
+		Arsenal.icon(self,kind,c-Vector2(0,2),36)
+		draw_rect(Rect2(r.position.x+6,r.end.y-5,r.size.x-12,2),tint)
+		var level := str(hero.mastery(kind))
+		draw_rect(Rect2(r.position.x+4,r.end.y-16,level.length()*6+2,11),INK)
+		label(level,r.position.x+5,r.end.y-7,10,CREAM)
+		if plus:
+			draw_rect(Rect2(r.end.x-25,r.end.y-16,21,11),INK)
+			label("+%d"%plus,r.end.x-28,r.end.y-7,10,GOLD,23,HORIZONTAL_ALIGNMENT_RIGHT)
+		if kind in equipped:
 			gem(r.end.x-7,r.position.y+7,4,JADE)
 	var weapon = hero.bag.make_class(id)
 	var rank: int = hero.mastery(id)
@@ -211,7 +238,9 @@ func _weapons(id: int) -> void:
 	if weapon.rank>0:
 		title += " +%d"%weapon.rank
 	middle(title,504,80,16,color,200)
-	Arsenal.icon(self,id,Vector2(504,115),62)
+	var rarity: int = hero.bag.rarity_at(hero.bag.slot_for(id))
+	Arsenal.icon(self,id,Vector2(504,107),48)
+	middle(DB.RANKS[rarity],504,142,10,DB.COLORS[rarity],198)
 	middle("Урон %d   ·   Крит %d%%"%[roundi(career.weapon_power(weapon)),roundi(career.crit_chance(weapon)*100)],504,158,12,CREAM,206)
 	middle(Arsenal.PASSIVES[id],504,177,11,DIM,206)
 	middle(Arsenal.ACTS[id],504,196,13,GOLD,206)
@@ -222,7 +251,7 @@ func _weapons(id: int) -> void:
 		var threshold: int = [10,25,50,100][i]
 		var unlock: String = ["Серия IV","Урон +10%","Рывок","Ответ"][i]
 		middle("%d  %s"%[threshold,unlock],456+i%2*98,256+i/2*18,11,JADE if rank>=threshold else DIM,96)
-	button("В руках" if hero.combat.weapon.kind==focus else "Взять оружие",BUY,BUY.has_point(mouse))
+	button("В руках" if hero.combat.weapon.kind==id else "Взять оружие",BUY,BUY.has_point(mouse))
 
 func _book(id: int) -> void:
 	middle("Десять школ",202,75,13,GOLD)
