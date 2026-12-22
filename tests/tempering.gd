@@ -33,8 +33,7 @@ func overflow() -> void:
 	denied(slot,0)
 	bag.add("gold",100)
 	denied(slot,0)
-	while bag.empty()>=0:
-		bag.add("boots")
+	fill_bag("ore")
 	bag.collect("ore",4)
 	bag.settle(false)
 	expect(bag.total("ore")==4 and not bag.counts.has("ore"),"overflow without stack")
@@ -136,6 +135,7 @@ func armor() -> void:
 	bag.collect("hood",1)
 	var other: int = bag.cells.rfind("hood")
 	var affix: String = bag.upgrades[other].affix
+	bag.cycle_copy(other,1)
 	expect(affix!="" and bag.upgrades[0].affix=="","independent rolls")
 	expect(bag.activate(0),"wear hood")
 	var prev := 0
@@ -277,6 +277,7 @@ func interface_test() -> void:
 	supply(100)
 	await press("inventory")
 	await ticks(3)
+	click(panel.rects[bag.cells.find("hood")].get_center())
 	await type_key(KEY_B)
 	expect(paused and smith.visible and smith.slot==0,"smith hotkey")
 	click(smith.BUY.get_center())

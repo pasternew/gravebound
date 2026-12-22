@@ -123,6 +123,14 @@ func check_catalog() -> void:
 	for i in 10:
 		expect(slots[i]>=3,"at least three garments in slot "+str(i))
 
+func fill_bag(except_id: String) -> void:
+	for id in DB.ITEMS:
+		if bag.empty()<0:
+			break
+		if id!=except_id and DB.ITEMS[id].slot>=0 and bag.bag_index(id)<0:
+			bag.add(id)
+	expect(bag.empty()<0,"filled with distinct gear")
+
 func test_gear() -> void:
 	check_catalog()
 	await press("inventory")
@@ -133,7 +141,7 @@ func test_gear() -> void:
 	button.pressed = true
 	button.button_index = JOY_BUTTON_DPAD_RIGHT
 	root.push_input(button,true)
-	expect(panel.selected==1,"inventory controller navigation")
+	expect(panel.selected==panel.order[1],"inventory controller navigation")
 	drag(0,33)
 	expect(bag.cells[0]=="hood" and bag.cells[33]=="","reject incompatible slot")
 	drag(0,30)
@@ -231,12 +239,14 @@ func test_loot() -> void:
 	bag.collect("bone",5)
 	bag.settle(true)
 	expect(bag.total("bone")==saved+6,"death protects checkpoint")
-	while bag.empty()>=0:
-		bag.add("boots")
+	fill_bag("crown")
 	var count: int = bag.total("crown")
 	bag.collect("crown",1)
 	expect(bag.reserve.has("crown"),"overflow")
-	bag.salvage(bag.cells.find("boots"))
+	for i in bag.BAG:
+		if bag.is_gear(i) and bag.stack_size(i)==1:
+			bag.salvage(i)
+			break
 	bag.retrieve()
 	expect(bag.total("crown")==count+1 and not bag.reserve.has("crown"),"retrieve")
 	loot.dry = 2

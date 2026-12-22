@@ -3,6 +3,10 @@ extends "res://ui/panel.gd"
 const DB = preload("res://items/catalog.gd")
 const Forge = preload("res://items/tempering.gd")
 const FIT := Rect2(29,304,180,28)
+const PREVIOUS := Rect2(492,54,23,23)
+const NEXT := Rect2(595,54,23,23)
+var order: Array = []
+var copy_numbers := {}
 const EXIT := Rect2(596,13,28,26)
 const USE := Rect2(492,249,126,30)
 const BREAK := Rect2(492,282,126,30)
@@ -39,8 +43,49 @@ func setup(actor: Node) -> void:
 		rects.append(Rect2(23+(i/6)*154,57+i%6*41,38,38))
 	for i in 4:
 		rects.append(Rect2(261+i*50,280,39,39))
-	bag.changed.connect(queue_redraw)
+	bag.changed.connect(_sort_grid)
+	_sort_grid()
 	hide()
+
+func _priority(i: int) -> int:
+	var id: String = bag.cells[i]
+	if not id:
+		return -1000000
+	var item = DB.ITEMS[id]
+	if item.slot<0:
+		return (-3000000 if item.slot==-1 else -2000000)+item.rarity
+	return item.rarity*100000+bag.quality(bag.upgrades[i])
+
+func _sort_grid() -> void:
+	if not visible:
+		return
+	order = range(bag.BAG)
+	order.sort_custom(func(a,b):
+		var delta := _priority(a)-_priority(b)
+		return delta>0 if delta else a<b)
+	for n in order.size():
+		rects[order[n]] = Rect2(237+n%6*40,59+n/6*40,38,38)
+	order.append_array(range(bag.BAG,bag.END))
+	hover = -1
+	confirm = -1
+	copy_numbers.clear()
+	queue_redraw()
+
+func _step(delta: int) -> void:
+	selected = order[posmod(order.find(selected)+delta,order.size())]
+	confirm = -1
+	hover = -1
+
+func _cycle(delta: int) -> void:
+	var n: int = bag.stack_size(selected)
+	if n<2:
+		return
+	var id: String = bag.cells[selected]
+	var numbers := copy_numbers.duplicate()
+	numbers[id] = posmod(numbers.get(id,1)-1+delta,n)+1
+	bag.cycle_copy(selected,delta)
+	copy_numbers = numbers
+	message = ""
 
 func open() -> void:
 	smith.hide()
@@ -53,6 +98,14 @@ func open() -> void:
 	dragged = false
 	message = ""
 	show()
+	for id in bag.copies:
+		bag.best_first(id)
+	_sort_grid()
+	selected = order[0]
+	for index in order:
+		if bag.cells[index]:
+			selected = index
+			break
 	queue_redraw()
 
 func cell(point: Vector2) -> int:
@@ -105,20 +158,22 @@ func handle(event: InputEvent) -> void:
 			bag.retrieve()
 		else:
 			var steps := {JOY_BUTTON_DPAD_LEFT:-1,JOY_BUTTON_DPAD_RIGHT:1,JOY_BUTTON_DPAD_DOWN:6,JOY_BUTTON_DPAD_UP:-6}
-			selected = posmod(selected+steps.get(event.button_index,0),bag.END)
-			confirm = -1
+			if event.button_index in [JOY_BUTTON_LEFT_STICK,JOY_BUTTON_RIGHT_STICK]:
+				_cycle(-1 if event.button_index==JOY_BUTTON_LEFT_STICK else 1)
+			else:
+				_step(steps.get(event.button_index,0))
 		queue_redraw()
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
+			KEY_Q: _cycle(-1)
+			KEY_E: _cycle(1)
 			KEY_DELETE: dismantle()
 			KEY_SPACE: action(selected)
 			KEY_3,KEY_4,KEY_5,KEY_6:
 				message = "" if bag.move(selected,bag.QUICK+event.physical_keycode-KEY_3) else "Только для зелий"
 			KEY_LEFT,KEY_RIGHT,KEY_DOWN,KEY_UP:
 				var step := {KEY_LEFT:-1,KEY_RIGHT:1,KEY_DOWN:6,KEY_UP:-6}
-				selected = posmod(selected+step[event.physical_keycode],bag.END)
-				confirm = -1
-				hover = -1
+				_step(step[event.physical_keycode])
 				message = ""
 		queue_redraw()
 	if event is InputEventMouse:
@@ -142,6 +197,8 @@ func handle(event: InputEvent) -> void:
 			open_forge()
 		elif FIT.has_point(cursor):
 			open_fitting()
+		elif PREVIOUS.has_point(cursor) or NEXT.has_point(cursor):
+			_cycle(-1 if PREVIOUS.has_point(cursor) else 1)
 		elif USE.has_point(cursor) and bag.cells[selected]:
 			action(selected)
 		elif BREAK.has_point(cursor):
@@ -242,6 +299,10 @@ func _draw() -> void:
 			if bag.is_gear(i) and bag.upgrades[i].plus:
 				draw_rect(Rect2(rect.end-Vector2(21,17),Vector2(19,13)),INK)
 				label("+%d"%bag.upgrades[i].plus,rect.end.x-21,rect.end.y-7,10,GOLD)
+			if bag.stack_size(i)>1:
+				var amount := "×%d"%bag.stack_size(i)
+				draw_rect(Rect2(rect.position+Vector2(2,2),Vector2(6*amount.length()+3,12)),INK)
+				label(amount,rect.position.x+3,rect.position.y+12,10,CREAM)
 			if i>=bag.BAG and i<bag.BAG+10 and hero.looks[i-bag.BAG]:
 				gem(rect.end.x-6,rect.position.y+6,4,JADE)
 			if item.slot<0:
@@ -260,6 +321,8 @@ func _draw() -> void:
 		compare(hover)
 	if message:
 		middle(message,555,328,10,RED,130)
+	elif bag.stack_size(at)>1:
+		middle("Q / E   Смена копии",555,328,10,DIM,130)
 	if dragged and source>=0 and bag.cells[source]:
 		DB.icon(self,DB.ITEMS[bag.cells[source]].icon,cursor)
 
@@ -273,7 +336,12 @@ func details(at: int) -> void:
 	var rank: int = bag.rarity_at(at)
 	var tint: Color = DB.COLORS[rank]
 	var category: String = DB.SLOTS[item.slot] if item.slot>=0 else ("Зелье" if item.slot==-1 else "Материал")
-	middle(category,555,67,11,DIM)
+	if at==selected and bag.stack_size(at)>1:
+		button("‹",PREVIOUS,PREVIOUS.has_point(cursor))
+		button("›",NEXT,NEXT.has_point(cursor))
+		middle("Копия %d/%d"%[copy_numbers.get(item.id,1),bag.stack_size(at)],555,69,10,GOLD,78)
+	else:
+		middle(category,555,67,11,DIM)
 	draw_circle(Vector2(555,104),27,INK)
 	draw_arc(Vector2(555,104),28,0,TAU,36,tint)
 	DB.icon(self,item.icon,Vector2(555,104),48)
@@ -281,7 +349,8 @@ func details(at: int) -> void:
 	while text_size>9 and ThemeDB.fallback_font.get_string_size(item.title,0,-1,text_size).x>128:
 		text_size -= 1
 	middle(item.title,555,150,text_size,CREAM,130)
-	middle(DB.RANKS[rank],555,166,11,tint,130)
+	var plus: int = bag.upgrades[at].get("plus",0)
+	middle(DB.RANKS[rank]+("  +%d"%plus if plus else ""),555,166,11,tint,130)
 	var values: Dictionary = bag.bonuses_at(at)
 	var y := 181
 	for key in values:
@@ -350,30 +419,12 @@ func compare(index: int) -> void:
 			lines.append(["Облик • "+DB.ITEMS[hero.looks[item.slot]].title,JADE])
 	if not lines:
 		lines.append(["Без изменения свойств",DIM])
-	var x := 250
+	var x := 250 if index>=bag.BAG else 14
 	var title := "Эффекты" if index==slot else "Сравнение с надетым"
-	var spacing := 14
-	var padding := 42
-	var y := 0
-	if index<bag.BAG:
-		# Prefer the free side of the bag. Keep the model and the hovered cell visible.
-		var cell_rect := rects[index]
-		var above := int(cell_rect.position.y)-3
-		var below := int(cell_rect.end.y)+3
-		var space := maxi(above-45,336-below)
-		if padding+spacing*lines.size()>space:
-			padding = 32
-			spacing = clampi((space-padding)/lines.size(),11,13)
-		var height := padding+lines.size()*spacing
-		if below+height<=336:
-			y = below
-		elif above-height>=11:
-			y = above-height
-		else:
-			x = 14
+	var spacing := 11 if lines.size()>7 else 13
+	var padding := 32
 	var h := padding+lines.size()*spacing
-	if not y:
-		y = 179-h/2
+	var y := 300-h if index<bag.BAG else 179-h/2
 	frame(Rect2(x,y,210,h),GOLD)
 	middle(title,x+105,y+padding/2+1,12,GOLD,198)
 	for i in lines.size():

@@ -27,6 +27,7 @@ func test_empty() -> void:
 	await snap("fitting_empty")
 	click(room.BACK.get_center())
 	expect(not room.visible and panel.visible,"back to inventory")
+	click(panel.rects[bag.cells.find("hood")].get_center())
 	joy(JOY_BUTTON_LEFT_SHOULDER)
 	joy(JOY_BUTTON_DPAD_DOWN)
 	joy(JOY_BUTTON_RIGHT_SHOULDER)

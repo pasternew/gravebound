@@ -10,6 +10,7 @@ signal changed
 signal notice(message: String, rank: int)
 var cells: Array[String] = []
 var counts := {}
+var copies := {}
 var reserve: Array[String] = []
 var gold := 0
 var bonuses := {}
@@ -40,7 +41,64 @@ func total(id: String) -> int:
 	if id=="" or not DB.ITEMS.has(id):
 		return 0
 	var carried: int = counts.get(id,0) if DB.ITEMS[id].slot<0 else cells.slice(0,QUICK).count(id)
-	return carried+reserve.count(id)
+	return carried+reserve.count(id)+copies.get(id,[]).size()
+
+func bag_index(id: String) -> int:
+	var i := cells.find(id)
+	return i if i<BAG else -1
+
+func stack_size(index: int) -> int:
+	return 1+copies.get(cells[index],[]).size() if index>=0 and index<BAG and is_gear(index) else 1
+
+func cycle_copy(index: int, step: int) -> void:
+	if stack_size(index)<2:
+		return
+	var rest: Array = copies[cells[index]]
+	if step>0:
+		rest.push_back(upgrades[index])
+		upgrades[index] = rest.pop_front()
+	else:
+		rest.push_front(upgrades[index])
+		upgrades[index] = rest.pop_back()
+	changed.emit()
+
+static func quality(state: Dictionary) -> int:
+	return state.rise*100000+state.plus*1000+100*(int(state.path>=0)+int(state.rune>=0)+int(state.enchant>=0))+state.roll
+
+func best_first(id: String) -> void:
+	if not copies.has(id):
+		return
+	var index := bag_index(id)
+	var list: Array = copies[id]
+	list.push_front(upgrades[index])
+	list.sort_custom(func(a,b): return quality(a)>quality(b))
+	upgrades[index] = list.pop_front()
+
+# Consolidate only carried gear. Equipment and quick bindings stay independent.
+func _merge(index: int) -> void:
+	var id := cells[index]
+	if not is_gear(index):
+		return
+	for i in BAG:
+		if i!=index and cells[i]==id:
+			if not copies.has(id):
+				copies[id] = []
+			copies[id].append(upgrades[index])
+			upgrades[index] = {}
+			cells[index] = ""
+			best_first(id)
+			return
+
+func _refill(id: String) -> void:
+	if not copies.has(id) or bag_index(id)>=0:
+		return
+	var i := empty()
+	cells[i] = id
+	upgrades[i] = copies[id].pop_front()
+	if copies[id].is_empty():
+		copies.erase(id)
+	else:
+		best_first(id)
 
 func empty() -> int:
 	for i in BAG:
@@ -64,13 +122,21 @@ func add(id: String, count := 1, earned := false) -> bool:
 		if earned and item.slot==-2:
 			unsecured[id] = unsecured.get(id,0)+count
 	else:
-		if count!=1 or empty()<0:
+		var existing := bag_index(id)
+		if count!=1 or (existing<0 and empty()<0):
 			return false
-		var index := empty()
-		cells[index] = id
-		upgrades[index] = Forge.blank()
+		var state := Forge.blank()
 		if earned:
-			Forge.roll(upgrades[index],item.style>=0,rng)
+			Forge.roll(state,item.style>=0,rng)
+		if existing>=0:
+			if not copies.has(id):
+				copies[id] = []
+			copies[id].append(state)
+			best_first(id)
+		else:
+			var index := empty()
+			cells[index] = id
+			upgrades[index] = state
 	changed.emit()
 	return true
 
@@ -143,12 +209,19 @@ func move(src: int, dest: int) -> bool:
 			return false
 		if maxi(src,dest)>=BAG+10 and hero.combat.phase!=0:
 			return false
+		var carried := mini(src,dest)
+		var outgoing := cells[carried]
+		var incoming := cells[maxi(src,dest)]
+		if maxi(src,dest)>=BAG and copies.has(outgoing) and incoming and bag_index(incoming)<0 and empty()<0:
+			return false
 		cells[dest] = id
 		cells[src] = other
 		var state := upgrades[src]
 		upgrades[src] = upgrades[dest]
 		upgrades[dest] = state
 		if maxi(src,dest)>=BAG:
+			_merge(carried)
+			_refill(outgoing)
 			var kinds: Array = equipped_kinds()
 			if maxi(src,dest)>=BAG+10:
 				var equipped = DB.ITEMS.get(cells[maxi(src,dest)])
@@ -169,6 +242,19 @@ func activate(index: int) -> bool:
 		changed.emit()
 		return true
 	if index>=BAG:
+		var existing := bag_index(cells[index])
+		if existing>=0:
+			if index>=BAG+10 and hero.combat.phase!=0:
+				return false
+			if not copies.has(cells[index]):
+				copies[cells[index]] = []
+			copies[cells[index]].append(upgrades[index])
+			best_first(cells[index])
+			cells[index] = ""
+			upgrades[index] = {}
+			_rebuild(equipped_kinds() if index>=BAG+10 else [])
+			changed.emit()
+			return true
 		return move(index,empty())
 	var item: Resource = DB.ITEMS[cells[index]]
 	if item.slot>=0:
@@ -186,7 +272,11 @@ func salvage(index: int) -> bool:
 	var dust: int = 1+rarity_at(index)
 	cells[index] = ""
 	upgrades[index] = {}
-	add("dust",dust)
+	_refill(item.id)
+	if not add("dust",dust):
+		for i in dust:
+			reserve.append("dust")
+		changed.emit()
 	hero.combat.field.sound.play(&"break",1.25)
 	notice.emit("+%d  Звёздная пыль"%dust,1)
 	return true
@@ -306,7 +396,7 @@ func craft(index: int, op: int, choice := 0) -> bool:
 
 func snapshot() -> Dictionary:
 	var f: Node = hero.combat
-	return {"cells":cells.duplicate(),"counts":counts.duplicate(),"gold":gold,"reserve":reserve.duplicate(),
+	return {"cells":cells.duplicate(),"counts":counts.duplicate(),"copies":copies.duplicate(true),"gold":gold,"reserve":reserve.duplicate(),
 		"mods":upgrades.duplicate(true),"classes":equipped_kinds(),"secondary":f.secondary,"active":f.weapon.style}
 
 static func _integer(n, minimum: int, maximum: int) -> bool:
@@ -320,6 +410,16 @@ static func valid(data: Dictionary) -> bool:
 		return false
 	if not data.get("counts") is Dictionary or not _integer(data.get("gold"),0,2147483647):
 		return false
+	var stacks = data.get("copies",{})
+	if not stacks is Dictionary:
+		return false
+	for id in stacks:
+		var item = DB.ITEMS.get(id)
+		if not item or item.slot<0 or id not in data.cells.slice(0,BAG) or not stacks[id] is Array or stacks[id].is_empty():
+			return false
+		for copy in stacks[id]:
+			if not copy is Dictionary or not Forge.valid(copy,item.style>=0,item.rarity):
+				return false
 	if not _integer(data.get("secondary"),1,2) or not _integer(data.get("active"),0,2):
 		return false
 	if data.active!=0 and data.active!=data.secondary:
@@ -378,6 +478,10 @@ func restore(data: Dictionary) -> bool:
 				state[key] = int(state[key])
 		upgrades.append(state)
 	unsecured.clear()
+	copies = data.get("copies",{}).duplicate(true)
+	for i in BAG:
+		if is_gear(i) and cells.find(cells[i])!=i:
+			_merge(i)
 	var f: Node = hero.combat
 	f.secondary = int(data.secondary)
 	_rebuild(data.classes)
