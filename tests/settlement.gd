@@ -105,7 +105,7 @@ func run() -> void:
 	expect(DirAccess.remove_absolute(prefix+"1.sav")==OK,"clean isolated save")
 	await snap("town_board")
 	await type_key(KEY_UP)
-	expect(menu.selected==7 and menu.first==3,"scroll")
+	expect(menu.selected==10 and menu.first==6,"scroll to forest finale")
 	await snap("town_challenge")
 	await press("pause")
 	await ticks(4)

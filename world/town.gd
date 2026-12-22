@@ -18,9 +18,10 @@ const RECIPES := [
 	[["sabre",{"ore":2,"dust":1}],["wand",{"shard":2,"bone":3}],["longbow",{"ore":6,"shard":3}]],
 	[["lantern",{"soul":1,"bone":4}],["plague",{"soul":2,"shard":3}],["amulet",{"shard":7,"relic":1}]]
 ]
-const PRICES := {"bone":5,"ore":11,"dust":13,"shard":25,"soul":35,"relic":140,"blue":10,"heal":9,"green":15,"elixir":30}
+const FOREST_COST := [{"wood":3,"leather":1},{"wood":5,"leather":3},{"wood":8,"leather":5}]
+const PRICES := {"wood":6,"leather":9,"bone":5,"ore":11,"dust":13,"shard":25,"soul":35,"relic":140,"blue":10,"heal":9,"green":15,"elixir":30}
 const VALUE := [30,55,110,220,440,880]
-const SHORT := {"bone":"Кость","ore":"Руда","dust":"Пыль","shard":"Крист.","soul":"Душа","relic":"Осколок","gold":"Золото"}
+const SHORT := {"wood":"Дерево","leather":"Кожа","bone":"Кость","ore":"Руда","dust":"Пыль","shard":"Крист.","soul":"Душа","relic":"Осколок","gold":"Золото"}
 const MAX_COUNT := 2147483647
 var levels := [1,1,1,1,1]
 var vault: Array = []
@@ -85,6 +86,8 @@ func _description(id: String, state: Dictionary) -> String:
 	for key in stats:
 		parts.append("%s %+d"%[DB.LABELS[key],stats[key]])
 	var desc := " • ".join(parts)
+	if id in ["wood","leather"]:
+		return "Добыча из Забытого леса. Оружейник использует её для создания лесного оружия."
 	if item.slot==-2:
 		return "Материал для кузницы, мастерских и развития поселения."
 	return desc if desc.length()<=100 else desc.left(97)+"…"
@@ -133,16 +136,21 @@ func _trade(npc: int, mode: int) -> Array:
 			for id in STOCK[npc][level]:
 				products.append(DB.ITEMS[id].title)
 			row.description = "В продаже — %s. Рецепт — %s."%[", ".join(products),DB.ITEMS[RECIPES[npc][level][0]].title]
+			if npc==3:
+				row.description = "Товары — %s. Чертежи — %s и %s."%[", ".join(products),DB.ITEMS[RECIPES[npc][level][0]].title,DB.ITEMS[DB.FOREST[level]].title]
 			_bill(row,{"gold":90,"bone":6,"ore":2} if level==1 else {"gold":220,"ore":6,"soul":3})
 		return [row]
 	for tier in range(level-1,-1,-1):
 		var recipe: Array = RECIPES[npc][tier]
-		for id in ([recipe[0]] if mode==2 else STOCK[npc][tier]):
+		var offers: Array = [recipe[0]] if mode==2 else STOCK[npc][tier]
+		if npc==3 and mode==2:
+			offers.append(DB.FOREST[tier])
+		for id in offers:
 			var row := _row(id,{},1,"Создать" if mode==2 else "Купить")
 			var bill := {"gold":_price(id)}
 			if mode==2:
 				bill.gold = ceili(_price(id)*0.45)
-				bill.merge(recipe[1])
+				bill.merge(FOREST_COST[tier] if id in DB.FOREST else recipe[1])
 			_bill(row,bill)
 			if not _space(id,1):
 				_block(row,"Нет места в рюкзаке")

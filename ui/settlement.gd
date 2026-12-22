@@ -12,7 +12,7 @@ const BUY := Rect2(326,281,265,35)
 const UP := Rect2(40,298,48,25)
 const DOWN := Rect2(232,298,48,25)
 const NAMES := ["Бран","Ива","Мора","Гарт","Северин","Хранилище","Доска заданий","Поселение"]
-const ROLES := ["Кузнец","Портная","Алхимик","Оружейник","Коллекционер","Хранилище","Доска заданий","Безмолвный погост","Тренировочный двор"]
+const ROLES := ["Кузнец","Портная","Алхимик","Оружейник","Коллекционер","Хранилище","Доска заданий","Безмолвный погост","Тренировочный двор","Забытый лес  ·  1–10"]
 const GREET := [
 	"Слышишь звон? Так поёт лунная руда. Принёс клинок?",
 	"Крою и для живых, и для тех, кто вернулся. Что примерим?",
@@ -20,7 +20,7 @@ const GREET := [
 	"Проверь хват. Оружие выбирают руками.",
 	"У каждой вещи есть память. Даже у осколка кости.",
 	"Здесь вещи сохраняют закалку, руны и чары.",
-	"Награды выдаются у доски после возвращения с погоста."
+	"После забега вернитесь к доске за золотом и опытом."
 ]
 const DIALOG := [
 	[["Откуда у тебя этот молот?","Я выковал его из засова северных ворот. Первым ударом выбил клеймо командира. Вторым поставил своё."],
@@ -122,7 +122,7 @@ func tab_rect(i: int) -> Rect2:
 
 func row_rect(i: int) -> Rect2:
 	if station==MAP:
-		return Rect2(362,59+24*i,242,24)
+		return Rect2(362,57+22*i,242,22)
 	return Rect2(34,119+35*i,250,34)
 
 func handle(event: InputEvent) -> void:
@@ -200,9 +200,9 @@ func _map() -> void:
 			gem(582,r.position.y+12,4,JADE)
 		if i>=7:
 			var visited: bool = world.TERRITORIES[i-6] in world.discovered
-			var done: bool = i==7 and world.cleared
+			var done: bool = (i==7 and world.cleared) or (i==9 and world.forest_cleared)
 			label("Пройдено" if done else ("Открыто" if visited else "Впервые"),550,r.position.y+16,10,JADE if done else DIM)
-	button("Начать забег" if selected==7 else ("Тренироваться" if selected==8 else "Перейти"),Rect2(362,281,229,35),true)
+	button("Начать забег" if selected in [7,9] else ("Тренироваться" if selected==8 else "Перейти"),Rect2(362,281,229,35),true)
 
 func _draw() -> void:
 	draw_rect(Rect2(0,0,640,360),Color("090718cf"))

@@ -28,7 +28,11 @@ var village := preload("res://world/village.gd").new()
 signal visit(index: int)
 var sentries: Array[Node2D] = []
 var travelling := false
-const TERRITORIES := ["haven","necropolis","training"]
+const TERRITORIES := ["haven","necropolis","training","forest"]
+const FOREST_GATE := HAVEN+Vector2(223,-38)
+var forest_cleared := false
+var terrain := Sprite2D.new()
+var sign := preload("res://world/trail_sign.gd").new()
 var discovered := ["haven"]
 var cleared := false
 signal checkpoint
@@ -111,12 +115,14 @@ func _ready() -> void:
 	travel(true)
 
 func _build_necropolis() -> void:
-	var floor_sprite := Sprite2D.new()
-	floor_sprite.texture = preload("res://art/necropolis.png")
-	floor_sprite.position = run.ORIGIN
-	floor_sprite.centered = false
-	floor_sprite.z_index = -3
-	add_child(floor_sprite)
+	terrain.texture = preload("res://art/necropolis.png")
+	terrain.position = run.ORIGIN
+	terrain.centered = false
+	terrain.z_index = -3
+	add_child(terrain)
+	$Actors.add_child(sign)
+	sign.position = FOREST_GATE
+	_light(FOREST_GATE-Vector2(0,20),Color("72ffbb"),0.97,0.5)
 	var center: Vector2 = run.bounds.get_center()
 	for s in [-1,1]:
 		_solid(center+Vector2(s*362,0),Vector2(20,400))
@@ -150,6 +156,8 @@ func _build_haven() -> void:
 	_light(HAVEN+Vector2(-216,-32),Color("ff9f4d"),0.92,0.32)
 
 func destination(index: int) -> Vector2:
+	if index==9:
+		return FOREST_GATE
 	if index==7:
 		return arch.position
 	if index==8:
@@ -157,10 +165,10 @@ func destination(index: int) -> Vector2:
 	return village.point(index)
 
 func navigate(index: int) -> void:
-	if not arena.safe or travelling or index<0 or index>8:
+	if not arena.safe or travelling or index<0 or index>9:
 		return
 	if index>=7:
-		_transfer(false,index==7)
+		_transfer(false,index!=8,index==9)
 		return
 	player.position = destination(index)+Vector2(0,22)
 	player.velocity = Vector2.ZERO
@@ -169,8 +177,8 @@ func navigate(index: int) -> void:
 	camera.track(player,Vector2i(640,540),Vector2i(1024,0))
 	arena.sound.play(&"gate")
 
-func travel(to_haven: bool, expedition := false) -> void:
-	var region: String = TERRITORIES[0 if to_haven else (1 if expedition else 2)]
+func travel(to_haven: bool, expedition := false, forest := false) -> void:
+	var region: String = TERRITORIES[0 if to_haven else ((3 if forest else 1) if expedition else 2)]
 	if region not in discovered:
 		discovered.append(region)
 		player.progress_changed.emit()
@@ -211,7 +219,9 @@ func travel(to_haven: bool, expedition := false) -> void:
 	elif expedition:
 		player.position = run.START
 		camera.track(player,Vector2i(run.SIZE),Vector2i(run.ORIGIN))
-		run.begin()
+		terrain.texture = preload("res://art/necropolis.png")
+		terrain.modulate = Color.WHITE
+		run.begin(forest)
 	else:
 		camera.track(player,EXTENT)
 	arena.units.clear()
@@ -224,13 +234,13 @@ func travel(to_haven: bool, expedition := false) -> void:
 		else:
 			arena.units.append(unit)
 
-func _transfer(to_haven: bool, expedition := false) -> void:
+func _transfer(to_haven: bool, expedition := false, forest := false) -> void:
 	travelling = true
 	player.enabled = false
 	arena.sound.play(&"gate")
 	var tween := create_tween()
 	tween.tween_property(self,"modulate",Color.BLACK,0.18)
-	tween.tween_callback(travel.bind(to_haven,expedition))
+	tween.tween_callback(travel.bind(to_haven,expedition,forest))
 	tween.tween_property(self,"modulate",Color.WHITE,0.22)
 	tween.tween_callback(_arrive)
 
@@ -297,6 +307,10 @@ func _physics_process(_dt: float) -> void:
 	if not player.enabled or run.stage!=run.Stage.OFF:
 		return
 	arch.nearby = arena.safe and player.position.distance_squared_to(arch.position)<52*52
+	sign.nearby = arena.safe and player.position.distance_to(FOREST_GATE)<38
+	if sign.nearby and Input.is_action_just_pressed("interact") and player.state!=player.M.ROLL:
+		navigate(9)
+		return
 	if arch.nearby and Input.is_action_just_pressed("interact") and player.state!=player.M.ROLL:
 		_transfer(false,true)
 		return

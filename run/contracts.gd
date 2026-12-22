@@ -2,27 +2,30 @@ extends RefCounted
 
 # Independent of passive career milestones. Only accepted board jobs receive
 # expedition events. A completed objective must be claimed back in the haven.
-enum Job { SEAL, ELITE, KING, ARCHERS, HOUNDS, ORE, SPEED, FLAWLESS }
+enum Job { SEAL, ELITE, KING, ARCHERS, HOUNDS, ORE, SPEED, FLAWLESS, TIMBER, SECRET, ELDER }
 const K = preload("res://run/enemy.gd").Kind
 const TYPES := ["Сюжет","Контракт","Испытание"]
-const ICONS := ["ring","helm","crown","longbow","bone","ore","wisp","veil"]
-const TARGETS := [1,3,1,4,8,8,1,1]
-const GOLD := [45,80,150,35,40,30,180,250]
-const XP := [50,90,160,40,45,35,140,200]
+const ICONS := ["ring","helm","crown","longbow","bone","ore","wisp","veil","wood","oakstaff","hartmask"]
+const TARGETS := [1,3,1,4,8,8,1,1,6,1,1]
+const GOLD := [45,80,150,35,40,30,180,250,35,75,120]
+const XP := [50,90,160,40,45,35,140,200,45,100,150]
 const TITLES := [
 	"Печать дозора","Чёрная стража","Без короны",
 	"Сломанные стрелы","Голодная стая","Лунный металл",
-	"До третьего удара","Нетронутый"
+	"До третьего удара","Нетронутый","Смола для Брана","За огоньком","Сердце дубравы"
 ]
 const OBJECTIVES := [
 	"После второй волны откройте сундук в центре погоста. На крышке осталась печать дозора.",
-	"По следу печати найдите и убейте трёх элитных врагов. Они охраняют путь к трону.",
+	"По следу печати найдите и убейте трёх элитных врагов на погосте. Они охраняют путь к трону.",
 	"Победите Короля костей на погосте, чтобы освободить павших дозорных.",
 	"Убейте четырёх лучников на погосте. Отряд должен пройти через кладбище без потерь.",
 	"Убейте восемь гончих на погосте. Призванные Королём звери не в счёт.",
 	"Подберите 8 единиц лунной руды на погосте. Чаще всего она выпадает из латников.",
 	"Завершите бой с Королём костей за 90 секунд с начала забега или быстрее.",
-	"Победите Короля костей, не потеряв здоровье с момента появления босса."
+	"Победите Короля костей, не потеряв здоровье с момента появления босса.",
+	"Подберите 6 единиц древесины с поверженных врагов в Забытом лесу.",
+	"На первом ярусе корней ищите голубые искры у края зала. Зачистите тайник.",
+	"Спуститесь под Забытый лес и победите Древня у сердца дубравы."
 ]
 var world: Node
 var hero: Node
@@ -40,6 +43,8 @@ func _on_damage(_amount: float) -> void:
 		wounded = true
 
 func _type(i: int) -> int:
+	if i>=Job.TIMBER:
+		return [1,2,0][i-Job.TIMBER]
 	return 0 if i<=Job.KING else (1 if i<=Job.ORE else 2)
 
 func _locked(i: int) -> bool:
@@ -109,6 +114,8 @@ func advance(i: int, amount := 1) -> void:
 	hero.progress_changed.emit()
 
 func kill(kind: int, elite: bool) -> void:
+	if world.run.forest:
+		return
 	if elite:
 		advance(Job.ELITE)
 	if kind==K.ARCHER:
@@ -117,6 +124,9 @@ func kill(kind: int, elite: bool) -> void:
 		advance(Job.HOUNDS)
 
 func victory() -> void:
+	if world.run.forest:
+		advance(Job.ELDER)
+		return
 	advance(Job.KING)
 	if world.run.elapsed<=90.0:
 		advance(Job.SPEED)

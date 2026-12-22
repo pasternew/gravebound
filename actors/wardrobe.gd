@@ -5,7 +5,7 @@ extends Resource
 const PIECES := [
 	["hood","helm","crown"],["linen","tunic","vest"],["cloak","mantle","frost"],
 	["mail","hide","ribs"],["pants","kilt","greaves"],["boots","shoes","wisp"],
-	["gloves","mitts","thunder"],["mask","plague","veil"],["pack","quiver","lantern"],
+	["gloves","mitts","thunder"],["mask","plague","veil","hartmask"],["pack","quiver","lantern"],
 	["ring","amulet","scarf"]
 ]
 const BODY_ROWS := 88

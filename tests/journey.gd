@@ -71,7 +71,7 @@ func tap_key(key: Key) -> void:
 func archers() -> void:
 	await press("settlement")
 	await ticks(3)
-	for i in 3:
+	for i in current_scene.town_panel.rows.size()-current_scene.town_panel.BOARD:
 		await tap_key(KEY_UP)
 	await tap_key(KEY_ENTER)
 	await ticks(6)

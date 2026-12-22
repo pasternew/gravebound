@@ -30,6 +30,7 @@ const ARMOR_ROLL := {"speed":4,"power":3,"hp":12,"mana":14,"crit":3,"luck":4,"en
 const WEAPON_ROLL := {"edge":5,"range":10,"pierce":15,"force":4,"cadence":6}
 # A final temper awakens the item's intrinsic trait, independent of its affix.
 const AWAKEN := {
+	"hartmask":{"barrier":32},
 	"hood":{"cost":6},"linen":{"regen":1},"cloak":{"dodge":5},"mail":{"retaliate":7},
 	"pants":{"haste":6},"boots":{"execution":13},"gloves":{"crit_damage":18},
 	"mask":{"leech":3},"pack":{"experience":20},"ring":{"barrier":20},

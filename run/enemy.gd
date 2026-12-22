@@ -4,14 +4,21 @@ const Stats = preload("res://components/vitals.gd")
 const Hurtbox = preload("res://combat/hurtbox.gd")
 const Strike = preload("res://combat/strike.gd")
 const SHEET := preload("res://art/horde.png")
+const GROVE := preload("res://art/grove.png")
 enum Kind { BONE, HOUND, WARDEN, ARCHER, HEXER, KING }
 enum State { RISE, SEEK, WIND, ATTACK, REST, STUN, SHIFT, FALL, OUT }
-enum Move { CUT, CHARGE, SMASH, SHOT, HEX, RING, SALVO, GRAVES, CALL }
+enum Move { CUT, CHARGE, SMASH, SHOT, HEX, RING, SALVO, GRAVES, CALL, ROOTS, THORNS, BLOOM }
+const WOODLAND := [
+	[Move.ROOTS,Move.THORNS,Move.BLOOM,Move.CALL],
+	[Move.BLOOM,Move.CALL,Move.ROOTS,Move.THORNS],
+	[Move.THORNS,Move.ROOTS,Move.BLOOM,Move.THORNS,Move.CALL]
+]
+const GROVE_HP := [37,31,104,42,50,960]
 const HEALTH := [34,26,88,36,43,850]
 const ARMOR := [1,0,6,1,1,5]
 const SPEED := [43,74,30,46,38,38]
 const REACH := [31,115,55,223,208,210]
-const DELAY := [0.42,0.54,0.89,0.74,0.75,0.85,0.79,0.72,0.95]
+const DELAY := [0.42,0.54,0.89,0.74,0.75,0.85,0.79,0.72,0.95,0.84,0.9,1.0]
 const COOLDOWN := [0.86,1.46,1.52,1.87,2.1,1.05]
 const HEIGHT := [38,30,50,40,44,86]
 const CRIMSON := Color("ff534a")
@@ -53,6 +60,7 @@ var accumulated := 0.0
 var overlay_state := -1
 var overlay_hp := -1.0
 var overlay_effects := false
+var forest := false
 
 func setup(owner_run: Node, slot: int) -> void:
 	director = owner_run
@@ -78,6 +86,8 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool) -> void
 	accumulated = 0.0
 	overlay_state = -1
 	kind = which
+	forest = director.forest
+	sprite.texture = GROVE if forest else SHEET
 	position = point
 	generation += 1
 	set_meta("incarnation",generation)
@@ -93,7 +103,9 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool) -> void
 	box.conditions.clear()
 	box.conditions.boss = kind==Kind.KING
 	box.collision_layer = 0
-	vitals.max_health = roundf(HEALTH[kind]*director.health_scale*(1.85 if elite else 1.0))
+	var health: int = GROVE_HP[kind] if forest else HEALTH[kind]
+	var mini_boss := forest and kind==Kind.WARDEN and elite
+	vitals.max_health = roundf(health*director.health_scale*(2.5 if mini_boss else (1.85 if elite else 1.0)))
 	vitals.health = vitals.max_health
 	vitals.invulnerable = 0
 	turn = 1 if index%2==0 else -1
@@ -107,7 +119,7 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool) -> void
 	steer = Vector2.ZERO
 	aim = position.direction_to(field.hero.position)
 	sprite.flip_h = aim.x<0
-	sprite.scale = Vector2.ONE*(1.16 if elite else 1.0)
+	sprite.scale = Vector2.ONE*(1.4 if mini_boss else (1.16 if elite else 1.0))
 	modulate = Color.WHITE
 	show()
 	_enter(State.RISE,1.05 if kind==Kind.KING else 0.51)
@@ -245,6 +257,9 @@ func _pursue(face: Vector2, distance: float) -> Vector2:
 			strafe = sin(elapsed)*0.46
 		_:
 			advance = 1.0 if distance>REACH[kind]*0.64 else 0.0
+	if forest and kind==Kind.ARCHER:
+		strafe = 1.1*turn
+		speed *= 1.3
 	return (face*advance+face.orthogonal()*strafe).limit_length()*speed
 
 func _prepare(face: Vector2) -> void:
@@ -253,7 +268,7 @@ func _prepare(face: Vector2) -> void:
 	sprite.flip_h = face.x<0
 	move = kind
 	if kind==Kind.KING:
-		var cycle: Array = PATTERNS[phase]
+		var cycle: Array = WOODLAND[phase] if forest else PATTERNS[phase]
 		move = cycle[pattern%cycle.size()]
 		pattern += 1
 	charge_hit = false
@@ -273,19 +288,52 @@ func _execute() -> void:
 				_harm(10,84,aim)
 			field.sound.play(&"sword",1.3)
 		Move.CHARGE:
+			if forest:
+				for n in 3:
+					director.rune(self,position+aim*(n*40),17,0.68+n*0.14,7,&"bleed")
 			field.sound.play(&"sword",0.78)
 		Move.SMASH:
 			var center := position+aim*28
 			if center.distance_to(field.hero.position)<46:
 				_harm(21,190,aim)
 			field.effects.wave(center,46,CRIMSON)
+			if forest:
+				_roots(5 if elite else 3)
+				if elite:
+					box.conditions.apply("shield",1.3,18)
 			field.sound.play(&"break",0.72)
 		Move.SHOT:
-			_shoot(aim,12,240)
+			if forest:
+				for side in [-1,0,1]:
+					_shoot(aim.rotated(side*0.21),9,204)
+				turn *= -1
+			else:
+				_shoot(aim,12,240)
 			field.sound.play(&"bow",0.8)
 		Move.HEX:
-			director.rune(self,mark,38,0.46,15,&"curse")
+			if forest:
+				director.rune(self,mark,36,0.63,12,&"poison")
+				for ally in field.units:
+					if ally!=self and ally.position.distance_squared_to(position)<10404:
+						ally.vitals.heal(8)
+						field.effects.bolt(position,ally.position,CYAN)
+			else:
+				director.rune(self,mark,38,0.46,15,&"curse")
 			field.sound.play(&"staff",0.68)
+		Move.ROOTS:
+			_roots(5+phase)
+			field.sound.play(&"break",0.65)
+		Move.THORNS:
+			for i in 10+2*phase:
+				_shoot(aim.rotated(TAU*i/(10+2*phase)),12,144+phase*18)
+			field.sound.play(&"bow",0.6)
+		Move.BLOOM:
+			# Six buds close inward in sequence. The gap rotates each phase.
+			for i in range(1,7):
+				var bud := mark+aim.rotated(i*TAU/7+phase)*76
+				director.rune(self,bud,32,0.59+0.07*i,14,&"poison")
+			director.rune(self,mark,50,1.31,20,&"poison")
+			field.sound.play(&"staff",0.74)
 		Move.RING:
 			director.shock(self,position,phase)
 			field.sound.play(&"break",0.6)
@@ -300,15 +348,24 @@ func _execute() -> void:
 			field.sound.play(&"staff",0.82)
 		Move.CALL:
 			director.summon(phase)
-	if elite:
+	if elite and not forest:
 		director.rune(self,position,57,0.82,14)
+
+func _roots(count: int) -> void:
+	for n in count:
+		var at := position+aim*(30+n*44)
+		director.rune(self,at,28,0.41+n*0.14,16,&"slow")
 
 func _harm(damage: int, push: float, direction: Vector2) -> void:
 	var hit := Strike.new(self,direction,damage*(1.35 if elite else 1.0),push)
+	if forest and kind==Kind.BONE:
+		hit.status = &"poison"
 	field.hero.hurtbox.receive(hit)
 
 func _shoot(d: Vector2, damage: int, speed: float) -> void:
 	var hit := Strike.new(self,d,damage*(1.35 if elite else 1.0),85)
+	if forest:
+		hit.status = &"bleed" if kind==Kind.KING else &"poison"
 	field.shoot(position,hit,field.PLAYER,speed,510,3 if kind==Kind.ARCHER else 0)
 
 func _render() -> void:
@@ -360,6 +417,8 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO,radius+8+7*(1-t),0,TAU,32,CYAN if state==State.RISE else GOLD,2)
 		return
 	var y: float = -HEIGHT[kind]-(5 if elite else 0)
+	if forest:
+		y = -[43,36,52,48,46,85][kind]-(18 if elite and kind==Kind.WARDEN else (6 if elite else 0))
 	box.conditions.paint(self,int(y)-17)
 	if kind!=Kind.KING and (elite or vitals.health<vitals.max_health):
 		draw_rect(Rect2(-14,y-3,28,5),Color("120e20"))
@@ -384,8 +443,10 @@ func _draw() -> void:
 		Move.SMASH:
 			draw_circle(aim*28,46,Color("ed58312f"))
 			draw_arc(aim*28,46,0,TAU,32,c,2)
+			if forest:
+				draw_line(aim*28,aim*(206 if elite else 118),c,2)
 		Move.SHOT,Move.SALVO:
-			var count := (2+phase) if move==Move.SALVO else 0
+			var count := (2+phase) if move==Move.SALVO else (1 if forest else 0)
 			for i in range(-count,count+1):
 				draw_line(origin,origin+aim.rotated(i*0.21)*510,Color(c,0.5))
 		Move.HEX,Move.GRAVES:
@@ -395,4 +456,15 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO,56-t*32,0,TAU,40,c,3)
 		Move.CALL:
 			draw_arc(Vector2.ZERO,40,age*4,age*4+5,32,CYAN,3)
+		Move.ROOTS:
+			for s in [-1,1]:
+				var offset: Vector2 = aim.orthogonal()*s*28
+				draw_line(offset,offset+aim*(234+phase*44),c,2)
+		Move.THORNS:
+			for i in 10+2*phase:
+				draw_line(origin,origin+aim.rotated(TAU*i/(10+2*phase))*245,Color(c,0.55),2)
+		Move.BLOOM:
+			for i in range(1,7):
+				draw_arc(mark-position+aim.rotated(i*TAU/7+phase)*76,32,0,TAU,24,c,1)
+			draw_arc(mark-position,50,0,TAU,32,c,2)
 	draw_arc(origin,radius+3,-PI/2,-PI/2+TAU*t,24,c,2)

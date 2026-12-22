@@ -112,7 +112,7 @@ func check_catalog() -> void:
 		expect(Rect2i(Vector2i.ZERO,atlas.get_size()).encloses(rect),"atlas tile "+key)
 		if item.slot>=0 and item.slot<10:
 			slots[item.slot] += 1
-			expect(key in loot.tiers[item.rarity],"available from loot "+key)
+			expect((key in loot.tiers[item.rarity])==(key not in DB.FOREST),"loot table "+key)
 			var tile := atlas.get_region(rect)
 			var shape := PackedByteArray()
 			for y in 32:

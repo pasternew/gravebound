@@ -20,7 +20,7 @@ var starting_gold := 0
 func _ready() -> void:
 	bag = run.field.hero.bag
 	for gear in DB.ITEMS.values():
-		if gear.slot>=0:
+		if gear.slot>=0 and gear.id not in DB.FOREST:
 			tiers[gear.rarity].append(gear.id)
 
 func reset() -> void:
@@ -68,6 +68,20 @@ func scatter(id: String, point: Vector2, amount := 1) -> void:
 
 func drop(actor: Node) -> void:
 	var point: Vector2 = actor.position
+	if run.forest:
+		if actor.kind==run.K.KING:
+			trophy = DB.FOREST.back()
+			scatter(trophy,point)
+			scatter("gold",point,80)
+			scatter("shard",point,3)
+			return
+		scatter("leather" if actor.kind in [run.K.HOUND,run.K.ARCHER] else "wood",point,2 if actor.elite else 1)
+		scatter("gold",point,rng.randi_range(1,2+run.wave))
+		if actor.elite:
+			scatter(DB.FOREST[rng.randi_range(0,mini(2,run.wave-1))],point)
+		elif rng.randf()<0.16+run.field.hero.bonus("luck")*0.004:
+			scatter(["blade","boots","linen","hood","heal","blue"][rng.randi_range(0,5)],point)
+		return
 	if actor.kind==run.K.KING:
 		trophy = equipment(3 if dry>=2 and not rare else 2,4)
 		scatter(trophy,point)
@@ -94,33 +108,43 @@ func open() -> void:
 	if not chest or opened or not near:
 		return
 	opened = true
-	run.world.contracts.advance(run.world.contracts.Job.SEAL)
+	if not run.forest:
+		run.world.contracts.advance(run.world.contracts.Job.SEAL)
 	near = false
 	bag.settle(false)
 	run.world.checkpoint.emit()
-	for id in [equipment(1,2),"heal","elixir","gold"]:
+	var prize: String = DB.FOREST[mini(run.wave-1,2)] if run.forest else equipment(1,2)
+	for id in [prize,"heal","elixir","gold"]:
 		scatter(id,chest,20 if id=="gold" else 1)
 	if bag.bonus("chest")>0:
-		scatter(equipment(1,2),chest)
+		scatter("leather" if run.forest else equipment(1,2),chest)
 	run.field.effects.wave(chest,60,run.field.GOLD)
 	run.field.sound.play(&"level")
 	bag.notice.emit("Материалы защищены",2)
 
 func grab(d: Dictionary) -> void:
 	bag.collect(d.id,d.amount)
-	if d.id=="ore":
+	if d.id=="wood" and run.forest:
+		run.world.contracts.advance(run.world.contracts.Job.TIMBER,d.amount)
+	if d.id=="ore" and not run.forest:
 		run.world.contracts.advance(run.world.contracts.Job.ORE,d.amount)
 	var item: Resource = DB.ITEMS[d.id]
 	if item.slot>=0 and item.rarity>=2:
 		run.field.effects.wave(run.field.hero.position,30,DB.COLORS[item.rarity])
 		run.field.sound.play(&"parry",1.3)
 
-func victory() -> void:
+func gather_all() -> void:
 	for d in ground:
 		grab(d)
 	ground.clear()
-	dry = 0 if rare else dry+1
-	run.world.cleared = true
+
+func victory() -> void:
+	gather_all()
+	if run.forest:
+		run.world.forest_cleared = true
+	else:
+		dry = 0 if rare else dry+1
+		run.world.cleared = true
 	bag.settle(false)
 	near = false
 	queue_redraw()
@@ -149,7 +173,7 @@ func tick(dt: float) -> void:
 func _draw() -> void:
 	if chest:
 		DB.icon(self,29 if opened else 28,chest-Vector2(0,12))
-		if near:
+		if near and not run.forest:
 			var at := chest-Vector2(31,39)
 			draw_string_outline(ThemeDB.fallback_font,at,"E   Сундук",0,-1,11,4,Color("14101d"))
 			draw_string(ThemeDB.fallback_font,at,"E   Сундук",0,-1,11,Color("ffdf91"))

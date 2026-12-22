@@ -67,9 +67,10 @@ func run() -> void:
 	p = await boot_profile()
 	expect(p.sequence==5 and hero.position==point and world.camera.follow_point==point,"rollback persists")
 	var legacy := manual.duplicate(true)
-	for key in ["position","areas","cleared","saved_at"]:
+	for key in ["position","areas","cleared","forest_cleared","saved_at"]:
 		legacy.erase(key)
 	expect(p.restore(legacy) and hero.position==world.HAVEN and not world.cleared,"legacy defaults")
+	expect(not world.forest_cleared and not p.restore(legacy.merged({"forest_cleared":true},true)),"forest clear requires discovery")
 	for areas in [[],["unknown","haven"],["haven","haven"],12]:
 		expect(not p.restore(manual.merged({"areas":areas},true)),"reject invalid territory list")
 	for pos in [Vector2.ZERO,Vector2.INF,world.destination(0)-Vector2(0,8)]:

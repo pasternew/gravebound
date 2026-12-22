@@ -49,10 +49,10 @@ func run() -> void:
 	isolate_combat()
 	scene.play()
 	await ticks(60)
-	expect(board.rows().size()==8 and board.valid({}),"legacy profile")
+	expect(board.rows().size()==11 and board.valid({}),"legacy profile")
 	for row in board.rows():
 		expect(hero.bag.DB.ITEMS.has(row.id) and row.description.length()<=100,"valid row")
-	for i in [-1,1,2,8]:
+	for i in [-1,1,2,11]:
 		board.act(i)
 	expect(board.snapshot().is_empty(),"locked or unknown jobs")
 	for i in [J.SEAL,J.ARCHERS,J.HOUNDS,J.ORE,J.SPEED,J.FLAWLESS]:
@@ -79,7 +79,7 @@ func run() -> void:
 	expect(board.snapshot()==ready,"cannot claim outside haven")
 	world.travel(true)
 	expect(board.restore({}) and board.restore(ready) and board.ready_count()==4,"restored ready")
-	for invalid in [{1:0},{3:5},{0:-1},{2:"fake"},{8:0},{"wrong":1}]:
+	for invalid in [{1:0},{3:5},{0:-1},{2:"fake"},{11:0},{"wrong":1}]:
 		expect(not board.restore(invalid) and board.snapshot()==ready,"reject invalid")
 	for i in [J.SEAL,J.ARCHERS,J.HOUNDS,J.ORE]:
 		claim(i)

@@ -4,6 +4,7 @@ const SLOTS := ["Голова","Рубаха","Плащ","Доспех","Шта�
 const RANKS := ["Обычная","Необычная","Редкая","Эпическая","Легендарная","Мифическая"]
 const COLORS := [Color("c4bec7"),Color("65e392"),Color("62b9ff"),Color("c98bff"),Color("ffa54c"),Color("ff5667")]
 const LABELS := {
+	"earth":"Земля, %",
 	"hp":"Здоровье","mana":"Мана","energy":"Выносливость","armor":"Броня","power":"Урон, %","speed":"Скорость, %",
 	"crit":"Крит. шанс, %","radius":"Радиус сбора","luck":"Удача","drain":"HP за убийство",
 	"health":"Восст. здоровья","focus":"Восст. маны","vigor":"Восст. сил",
@@ -18,6 +19,7 @@ const LABELS := {
 	"lightning":"Молния, %","poison":"Яд, %","dark":"Тьма, %","blood":"Кровь, %",
 	"miasma":"Яд вокруг героя","storm":"Разряд при крите","chill":"Аура холода"
 }
+const FOREST := ["ashblade","briarbow","oakstaff","hartmask"]
 const ITEMS := {
 	"hood":preload("res://items/data/hood.tres"),
 	"linen":preload("res://items/data/linen.tres"),
@@ -64,6 +66,12 @@ const ITEMS := {
 	"quiver":preload("res://items/data/quiver.tres"),
 	"lantern":preload("res://items/data/lantern.tres"),
 	"scarf":preload("res://items/data/scarf.tres"),
+	"wood":preload("res://items/data/wood.tres"),
+	"leather":preload("res://items/data/leather.tres"),
+	"ashblade":preload("res://items/data/ashblade.tres"),
+	"briarbow":preload("res://items/data/briarbow.tres"),
+	"oakstaff":preload("res://items/data/oakstaff.tres"),
+	"hartmask":preload("res://items/data/hartmask.tres"),
 }
 const ATLAS := preload("res://art/relics.png")
 

@@ -16,8 +16,8 @@ func jewel(x,y,w,c) -> void:
 	p.dot(x,y,W)
 
 func _initialize() -> void:
-	var atlas := Pixels.new(256,192)
-	for i in 47:
+	var atlas := Pixels.new(256,224)
+	for i in 53:
 		p = Pixels.new(32,32)
 		icon(i)
 		var src := p.img.duplicate() as Image
@@ -41,6 +41,74 @@ func _initialize() -> void:
 
 func icon(i: int) -> void:
 	match i:
+		47: # Freshly hewn logs
+			for base in [Vector2i(16,25),Vector2i(8,21),Vector2i(11,14)]:
+				var x: int = base.x
+				var y: int = base.y
+				p.line(x,y,x+10,y-9,"562532",9)
+				p.line(x,y,x+10,y-9,"995137",7)
+				p.line(x-1,y-2,x+9,y-11,"e49349",2)
+				p.oval(x,y,4,4,B)
+				p.oval(x,y,3,3,Y)
+				p.oval(x,y,2,2,G)
+				p.dot(x,y,B)
+			p.poly([15,17,14,9,7,6,9,13],"6cc251")
+			p.line(9,8,15,16,"266a55")
+		48: # Stitched pelt
+			p.poly([5,6,10,3,13,7,19,7,23,3,28,8,24,14,24,19,29,25,24,28,19,24,14,27,9,24,4,27,6,18,8,13],B)
+			p.poly([7,6,10,5,14,9,20,8,23,5,26,8,21,15,25,24,17,22,10,23,11,13],"cc7138")
+			p.line(10,6,14,11,Y,2)
+			p.line(14,11,19,10,Y)
+			p.line(11,20,23,7,B)
+			for j in 4:
+				p.line(11+j*3,17-j*3,14+j*3,20-j*3,Y)
+		49: # Ash sword
+			p.line(5,27,21,11,B,4)
+			p.poly([10,17,18,7,29,3,26,12,15,22],"4c776b")
+			p.poly([10,17,20,7,29,3,17,16],Y)
+			p.line(14,18,26,6,"e59c3e",2)
+			p.line(6,13,19,26,G,3)
+			p.line(5,10,6,14,"7cde6a",3)
+			p.line(18,25,22,26,"7cde6a",3)
+			jewel(12,20,3,M)
+			jewel(5,27,1,Y)
+		50: # Thorn bow
+			p.line(3,8,23,28,Y)
+			for s in [0,1]:
+				for i2 in 12:
+					var x := 4+i2*2
+					var y := 8+roundi(20.0*i2/11.0-10*sin(PI*i2/11.0))
+					p.oval(x,y,2-s,2-s,B if s==0 else "6ecb60")
+					if i2 in [3,5,7,9] and s==0:
+						p.line(x,y,x+3,y-4,"e44870",2)
+			p.line(5,25,25,6,G,2)
+			p.poly([20,6,29,2,26,11,24,7],W)
+			jewel(19,10,2,"ff3066")
+		51: # Oak staff
+			p.line(5,27,21,11,B,5)
+			p.line(4,26,20,10,G,2)
+			for j in 3:
+				p.line(7+j*3,22-j*3,10+j*3,25-j*3,"348e70",2)
+			p.oval(20,11,9,8,"246451")
+			for j in 5:
+				p.oval(13+j*3,10-roundi(5*sin(j*0.8)),3,3,"84d358")
+			p.line(16,16,12,10,Y,2)
+			p.line(17,16,26,12,G,2)
+			jewel(20,10,4,M)
+		52: # Antler mask
+			for s in [-1,1]:
+				var x: int = 16+s*11
+				p.line(16+s*3,16,x,9,B,5)
+				p.line(x,10,x+s,3,G,3)
+				p.line(x,11,x-s*5,5,Y,2)
+				p.dot(x+s,3,M)
+			p.poly([6,14,16,9,26,14,23,20,19,22,18,29,14,29,13,22,8,20],"966345")
+			p.poly([11,13,16,10,21,13,16,26],Y)
+			for s in [-1,1]:
+				p.line(16+s*3,19,16+s*7,15,DARK,5)
+				p.line(16+s*3,18,16+s*6,16,M,2)
+				p.dot(16+s,26,DARK)
+			jewel(16,12,2,"43e9af")
 		0,2:
 			if i==2:
 				p.poly([12,9,21,9,28,28,17,25,11,28,3,26],"287575")

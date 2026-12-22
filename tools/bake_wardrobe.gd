@@ -503,10 +503,31 @@ func head() -> void:
 	begin(7)
 	layer()
 	for id in Wardrobe.PIECES[7]:
+		if id=="hartmask":
+			for signum in [-1,1]:
+				if side and signum>0 and view>= -0.27:
+					continue
+				var branch: int = x+signum*9
+				var tip := clampf(y-10*up,4,59)
+				p.line(x+signum*5,y,branch,y-5*up,INK,4)
+				p.line(x+signum*5,y,branch,y-5*up,BROWN,2)
+				p.line(branch,y-5*up,branch+signum*2,tip,GOLD,2)
+				p.line(branch,y-5*up,branch-signum*2,tip+2*up,LIGHT)
+				p.dot(branch+signum*2,tip,JADE)
 		if view>= -0.27:
 			var width := 4 if side else 6
 			var y0 := y+4*up
 			match id:
+				"hartmask":
+					p.oval(sx,y0,width,5,NIGHT)
+					p.oval(sx,y0,width-1,4,"876145")
+					p.line(sx,y0-4*up,sx,y0+5*up,LIGHT,3)
+					for s in [-1,1]:
+						var ex: int = sx+s*(width-3)
+						p.line(ex,y0-up,ex+s*2,y0-3*up,NIGHT,3)
+						p.line(ex,y0-up,ex+s,y0-2*up,JADE)
+					p.dot(sx,y0+4*up,NIGHT)
+					p.dot(sx,y0-4*up,JADE)
 				"mask":
 					p.oval(sx,y0,width,4,NIGHT)
 					for signum in [-1,1]:

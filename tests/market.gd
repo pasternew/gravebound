@@ -47,7 +47,7 @@ func test_stores() -> void:
 			expect(town.rows(n,mode)[0].action=="","locked without gold")
 			town.act(n,mode,0)
 	expect(bundle()==fresh,"no free actions")
-	for key in ["ore","relic","soul","bone","dust","shard","gold"]:
+	for key in ["ore","relic","soul","bone","dust","shard","gold","leather","wood"]:
 		bag.add(key,200000)
 	var baseline: Dictionary = bag.snapshot()
 	for n in 5:
@@ -57,7 +57,7 @@ func test_stores() -> void:
 			expect(town.levels[n]==tier,"building level")
 			expect(town.rows(n,0).size()>previous,"more stock")
 			previous = town.rows(n,0).size()
-			expect(town.rows(n,2).size()==tier,"new recipe")
+			expect(town.rows(n,2).size()==tier*(2 if n==3 else 1),"new recipe")
 			for mode in [0,2,3]:
 				var options: Array = town.rows(n,mode)
 				for i in options.size():

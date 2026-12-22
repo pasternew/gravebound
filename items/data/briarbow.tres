@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://items/item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "briarbow"
+title = "Лук шиповника"
+slot = 11
+rarity = 1
+icon = 50
+bonuses = {"force":3,"range":32,"pierce":14}
+style = 1
