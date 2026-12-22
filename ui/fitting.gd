@@ -31,6 +31,7 @@ var cursor := Vector2(-1,-1)
 var playing := true
 var tick := 0.0
 var feedback := ""
+var glow := preload("res://ui/focus_glow.gd").new()
 
 func setup(actor: Node) -> void:
 	hero = actor
@@ -199,7 +200,14 @@ func handle(event: InputEvent) -> void:
 	queue_redraw()
 
 func _process(dt: float) -> void:
-	if not is_visible_in_tree() or not playing:
+	if not is_visible_in_tree():
+		return
+	var active := choice
+	for i in mini(3,ids.size()):
+		if _option(i).has_point(cursor):
+			active = _first()+i
+	glow.update(self,active,dt,hero.combat.field.effects.reduced)
+	if not playing:
 		return
 	var before := int(tick)
 	tick = fposmod(tick+dt*SPEEDS[pose],LENGTHS[pose])
@@ -290,7 +298,7 @@ func _draw_looks(worn: Array[String]) -> void:
 		if r.has_point(cursor) and j!=choice:
 			item_hover = item.title
 		frame(r,JADE if choice==j else DB.COLORS[item.rarity],Color("1a3e42") if choice==j else INK)
-		DB.icon(self,item.icon,r.get_center(),34,Color.WHITE if ids[j] in owned else Color("ffffff99"))
+		DB.icon(self,item.icon,r.get_center(),32+glow.lift(j),Color.WHITE if ids[j] in owned else Color("ffffff99"))
 		if ids[j] not in owned:
 			_lock(r.end-Vector2(7,8))
 		if ids[j]==worn[slot]:

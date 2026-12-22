@@ -1,15 +1,20 @@
 extends Node
 
-const CUES := [&"sword",&"bow",&"staff",&"hit",&"block",&"parry",&"critical",&"warning",&"break",&"gate",&"level"]
+const CUES := [&"sword",&"bow",&"staff",&"hit",&"block",&"parry",&"critical",&"warning",&"break",&"gate",&"level",&"menu"]
 const RATE := 24000
 var streams := {}
 var voices: Array[AudioStreamPlayer] = []
 var cursor := 0
 var played := {}
+var menu := AudioStreamPlayer.new()
 
 func _ready() -> void:
 	for cue in CUES:
 		streams[cue] = synth(cue)
+	menu.stream = streams[&"menu"]
+	menu.process_mode = Node.PROCESS_MODE_ALWAYS
+	menu.volume_db = -14
+	add_child(menu)
 	for i in 12:
 		var voice := AudioStreamPlayer.new()
 		voice.volume_db = -9
@@ -17,6 +22,10 @@ func _ready() -> void:
 		voices.append(voice)
 
 func play(cue: StringName, pitch := 1.0) -> void:
+	if cue==&"menu":
+		menu.pitch_scale = pitch
+		menu.play()
+		return
 	var tick := Engine.get_physics_frames()
 	if played.get(cue,-1)==tick:
 		return
@@ -28,6 +37,7 @@ func play(cue: StringName, pitch := 1.0) -> void:
 	voice.play()
 
 func silence() -> void:
+	menu.stop()
 	for voice in voices:
 		voice.stop()
 		voice.stream = null
@@ -37,6 +47,8 @@ func _exit_tree() -> void:
 
 func synth(cue: StringName) -> AudioStreamWAV:
 	var duration := 0.32 if cue not in [&"gate",&"level",&"staff",&"parry"] else 0.62
+	if cue==&"menu":
+		duration = 0.11
 	var bytes := PackedByteArray()
 	bytes.resize(int(RATE*duration)*2)
 	var rng := RandomNumberGenerator.new()
@@ -48,6 +60,7 @@ func synth(cue: StringName) -> AudioStreamWAV:
 		noise = noise*0.68+rng.randf_range(-0.45,0.45)
 		var sample := 0.0
 		match cue:
+			&"menu": sample = 0.44*sin(u*698)+0.23*sin(u*1047)+noise*exp(-190*t)*0.55
 			&"sword": sample = (noise*1.6+0.22*sin(u*(630-840*t)))*sin(PI*t/duration)*1.6
 			&"bow":
 				var string := 243*u+0.65*sin(26*u)*exp(-26*t)

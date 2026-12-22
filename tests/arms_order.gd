@@ -31,6 +31,7 @@ func run() -> void:
 	click.position = panel._slot(0).get_center()
 	panel.handle(click)
 	expect(hero.combat.weapon.kind==25,"mapped double click")
+	await ticks(10)
 	await snap("arsenal_sorted")
 	for key in [KEY_RIGHT,KEY_ENTER]:
 		var event := InputEventKey.new()

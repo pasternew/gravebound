@@ -10,6 +10,9 @@ var journal := preload("res://ui/journal.gd").new()
 var pockets := preload("res://ui/pockets.gd").new()
 var resume_delay := 0
 var profile := preload("res://progression/profile.gd").new()
+var roster := preload("res://progression/roster.gd").new()
+var preferences := preload("res://ui/preferences.gd").new()
+var heroes := preload("res://ui/heroes.gd").new()
 var skills := preload("res://ui/skills.gd").new()
 var choices := preload("res://ui/choices.gd").new()
 var growth := preload("res://ui/growth.gd").new()
@@ -19,7 +22,7 @@ func _ready() -> void:
 	world.player.enabled = false
 	# Test runners own a scripted SceneTree and use isolated fixture saves.
 	if not get_tree().get_script():
-		profile.setup(world)
+		roster.setup(self,"user://warden")
 	hud.bind(world.player.vitals)
 	get_window().min_size = Vector2i(640,360)
 	$Interface.add_child(pockets)
@@ -41,7 +44,35 @@ func _ready() -> void:
 	journal.setup(world.player)
 	pockets.setup(world,journal)
 	title.setup(self)
+	$Intro.add_child(preferences)
+	preferences.setup(self)
+	preferences.closed.connect(title.open)
+	$Intro.add_child(heroes)
+	heroes.setup(self)
+	for panel in [title,heroes,preferences,pack,town_panel,growth,skills,choices,journal]:
+		panel.visibility_changed.connect(_fade.bind(panel))
 	get_tree().paused = true
+
+func _fade(panel: CanvasItem) -> void:
+	if not is_inside_tree() or not panel.is_inside_tree():
+		return
+	if world.arena.effects.reduced:
+		panel.modulate.a = 1.0
+		return
+	if not panel.visible:
+		if DisplayServer.get_name()=="headless" or not get_tree().paused or not is_node_ready():
+			return
+		# Fade the previous 640x360 frame independently of input and pause state.
+		var frame := Sprite2D.new()
+		frame.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+		frame.centered = false
+		$Intro.add_child(frame)
+		var tween := frame.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tween.tween_property(frame,"modulate:a",0.0,0.09)
+		tween.tween_callback(frame.queue_free)
+		return
+	panel.modulate.a = 0.38
+	panel.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(panel,"modulate:a",1.0,0.12)
 
 func _visit(index: int, read_only := false) -> void:
 	if not started or world.travelling or not world.player.enabled or world.player.state==world.player.M.ROLL:
@@ -79,7 +110,12 @@ func play() -> void:
 		world.player.enabled = true
 
 func _input(event: InputEvent) -> void:
-	if title.visible:
+	if heroes.visible:
+		heroes.handle(event)
+	elif preferences.visible:
+		preferences.handle(event)
+		get_viewport().set_input_as_handled()
+	elif title.visible:
 		title.handle(event)
 	elif town_panel.visible:
 		town_panel.handle(event)
@@ -128,7 +164,13 @@ func _process(_dt: float) -> void:
 	var stats_key := Input.is_action_just_pressed("growth")
 	var map_key := Input.is_action_just_pressed("settlement")
 	var jobs_key := Input.is_action_just_pressed("contracts")
-	if title.visible:
+	if heroes.visible:
+		if pause:
+			heroes.back()
+	elif preferences.visible:
+		if pause:
+			preferences.back()
+	elif title.visible:
 		if pause:
 			title.back()
 	elif not started:

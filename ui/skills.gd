@@ -19,6 +19,11 @@ var selected := 0
 var hover := -1
 var reset_armed := false
 var mouse := Vector2(-1,-1)
+var glow := preload("res://ui/focus_glow.gd").new()
+
+func _process(dt: float) -> void:
+	if is_visible_in_tree():
+		glow.update(self,hover if hover>=0 else selected,dt,hero.combat.field.effects.reduced)
 
 func setup(actor: Node) -> void:
 	hero = actor
@@ -174,12 +179,13 @@ func _draw() -> void:
 				if i>=30:
 					gem(p.x,p.y+side*radius,3,color)
 		var key: String = item[1].keys()[0]
-		DB.icon(self,Boons.ICONS[key],p,26,Color.WHITE if lit or id==focus else Color("87798b"))
+		DB.icon(self,Boons.ICONS[key],p,26+glow.lift(id),Color.WHITE if lit or id==focus else Color("87798b"))
 		if learned:
 			gem(p.x+10,p.y+10,4,JADE)
 		if id==focus:
 			for k in 4:
-				draw_arc(p,radius+3,k*PI/2+0.25,k*PI/2+1.32,8,CREAM,2)
+				var phase := k*PI/2+(1.0-glow.amount)*0.46
+				draw_arc(p,radius+3,phase+0.25,phase+1.32,8,CREAM,2)
 	_details(focus,tint)
 
 func _details(id: int,tint: Color) -> void:

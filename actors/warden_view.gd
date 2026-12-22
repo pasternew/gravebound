@@ -4,6 +4,10 @@ const Pose = preload("res://actors/poses.gd")
 const SHEET := preload("res://art/warden.png")
 const M = Pose.Motion
 const COSTUMES = preload("res://art/wardrobe.res")
+const Dyes = preload("res://actors/dyes.gd")
+var dye := 0
+var eyes := 0
+var palette := {}
 var appearance: Array[String] = []
 var kit := PackedInt32Array()
 var originals := {}
@@ -78,8 +82,17 @@ func grip(off_hand := false) -> Vector2:
 		index = (38+row)*8+frame%8
 	return COSTUMES.secondary[index] if off_hand else COSTUMES.primary[index]
 
-func dress(ids: Array[String]) -> void:
-	if ids==appearance:
+func set_colors(cloth: int, gaze: int) -> void:
+	if dye==cloth and eyes==gaze:
+		return
+	dye = cloth
+	eyes = gaze
+	palette = Dyes.palette(dye,eyes)
+	previews.clear()
+	dress(appearance,true)
+
+func dress(ids: Array[String], force := false) -> void:
+	if ids==appearance and not force:
 		return
 	for set_name_key in originals:
 		var saved: Dictionary = originals[set_name_key]
@@ -88,7 +101,7 @@ func dress(ids: Array[String]) -> void:
 	originals.clear()
 	appearance = ids.duplicate()
 	kit = COSTUMES.variants(ids)
-	dressed = kit.count(0)<kit.size()
+	dressed = kit.count(0)<kit.size() or not palette.is_empty()
 	_sync_frame()
 
 func _sync_frame() -> void:
@@ -104,7 +117,7 @@ func _sync_frame() -> void:
 		row += 38
 	var image: Image = COSTUMES.compose(kit,row,frame%8,animation==&"combat")
 	saved[frame] = sprite_frames.get_frame_texture(animation,frame)
-	sprite_frames.set_frame(animation,frame,ImageTexture.create_from_image(image))
+	sprite_frames.set_frame(animation,frame,ImageTexture.create_from_image(Dyes.tint(image,palette)))
 
 func outfit_texture(ids: Array, row: int,direction: int,armed := false) -> Texture2D:
 	var key := "|".join(ids)+"|%d"%[row*8+direction+ (704 if armed else 0)]
@@ -112,7 +125,7 @@ func outfit_texture(ids: Array, row: int,direction: int,armed := false) -> Textu
 		if previews.size()>=80:
 			previews.erase(previews.keys()[0])
 		var image: Image = COSTUMES.compose(COSTUMES.variants(ids),row,direction,armed)
-		previews[key] = ImageTexture.create_from_image(image)
+		previews[key] = ImageTexture.create_from_image(Dyes.tint(image,palette))
 	return previews[key]
 
 func trail() -> void:

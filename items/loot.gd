@@ -20,7 +20,7 @@ var starting_gold := 0
 func _ready() -> void:
 	bag = run.field.hero.bag
 	for gear in DB.ITEMS.values():
-		if gear.slot>=0 and gear.id not in DB.FOREST:
+		if gear.slot>=0 and DB.region(gear.id)!=1:
 			tiers[gear.rarity].append(gear.id)
 
 func reset() -> void:
@@ -80,7 +80,10 @@ func drop(actor: Node) -> void:
 		if actor.elite:
 			scatter(DB.FOREST[rng.randi_range(0,mini(2,run.wave-1))],point)
 		elif rng.randf()<0.16+run.field.hero.bonus("luck")*0.004:
-			scatter(["blade","boots","linen","hood","heal","blue"][rng.randi_range(0,5)],point)
+			if rng.randf()<0.6:
+				scatter(DB.FOREST_WEAR[rng.randi_range(0,DB.FOREST_WEAR.size()-1)],point)
+			else:
+				scatter(["heal","blue","green"][rng.randi_range(0,2)],point)
 		return
 	if actor.kind==run.K.KING:
 		trophy = equipment(3 if dry>=2 and not rare else 2,4)

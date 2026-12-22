@@ -1,11 +1,28 @@
 extends Node2D
 
-const DB = preload("res://items/catalog.gd")
+var summary := preload("res://ui/run_summary.gd").new()
 
 const WHITE := Color("fff3db")
 const GOLD := Color("edb567")
 const INK := Color("110e1ff0")
 var run: Node
+
+func _ready() -> void:
+	hide()
+	summary.run = run
+	add_child(summary)
+	summary.hide()
+	visibility_changed.connect(_refresh)
+
+func _refresh() -> void:
+	if visible:
+		summary.start()
+	else:
+		summary.hide()
+
+func _process(_dt: float) -> void:
+	if visible and run.stage in [run.Stage.WON,run.Stage.LOST] and not summary.visible:
+		summary.reveal()
 
 func label(text: String, y: int, size: int, color: Color) -> void:
 	var font := ThemeDB.fallback_font
@@ -19,27 +36,6 @@ func _draw() -> void:
 		return
 	var state: int = run.stage
 	if state in [run.Stage.WON,run.Stage.LOST]:
-		var victory: bool = state==run.Stage.WON
-		draw_rect(Rect2(0,0,640,360),Color("070615ad"))
-		draw_rect(Rect2(160,88,320,184),INK)
-		draw_rect(Rect2(164,92,312,176),Color("98593e"),false)
-		for y in [92,268]:
-			draw_line(Vector2(214,y),Vector2(426,y),GOLD)
-			draw_colored_polygon([Vector2(314,y),Vector2(320,y-6),Vector2(326,y),Vector2(320,y+6)],GOLD)
-		label("ЗАБЫТЫЙ ЛЕС" if run.forest else "БЕЗМОЛВНЫЙ ПОГОСТ",116,11,GOLD)
-		var title := "Древень повержен" if run.forest else "Король костей повержен"
-		label(title if victory else "Забег окончен",145,19,WHITE)
-		var time := "%02d:%02d" % [int(run.elapsed/60),int(run.elapsed)%60]
-		label("Враги  %d     Элита  %d     Время  %s"%[run.kills,run.elites,time],168,12,WHITE)
-		var earned: int = run.field.hero.bag.gold-run.loot.starting_gold
-		label("Золото  %+d"%earned,189,12,GOLD)
-		if victory and run.loot.trophy:
-			var gear = DB.ITEMS[run.loot.trophy]
-			DB.icon(self,gear.icon,Vector2(210,210),26)
-			label("Трофей  ·  "+gear.title,215,12,DB.COLORS[gear.rarity])
-		else:
-			label("Снаряжение сохранено",215,12,WHITE)
-		label("E    Вернуться в убежище",247,12,GOLD)
 		return
 	if state==run.Stage.BOSS and is_instance_valid(run.boss):
 		var ratio: float = run.boss.vitals.health/run.boss.vitals.max_health

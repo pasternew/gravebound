@@ -20,6 +20,7 @@ const LABELS := {
 	"miasma":"Яд вокруг героя","storm":"Разряд при крите","chill":"Аура холода"
 }
 const FOREST := ["ashblade","briarbow","oakstaff","hartmask"]
+const FOREST_WEAR := ["mitts","cloak","gloves","quiver","vest"]
 const ITEMS := {
 	"hood":preload("res://items/data/hood.tres"),
 	"linen":preload("res://items/data/linen.tres"),
@@ -74,6 +75,15 @@ const ITEMS := {
 	"hartmask":preload("res://items/data/hartmask.tres"),
 }
 const ATLAS := preload("res://art/relics.png")
+
+static func region(id: String) -> int:
+	if id in ["hood","linen","pants","pack","shoes","blade"]:
+		return 0
+	if id in FOREST or id in FOREST_WEAR or id in ["wood","leather"]:
+		return 1
+	if id and (ITEMS[id].slot>=0 or id in ["bone","ore","soul","relic"]):
+		return 2
+	return 0
 
 static func icon(canvas: CanvasItem, index: int, center: Vector2, width := 32, tint := Color.WHITE) -> void:
 	var size := Vector2.ONE*width

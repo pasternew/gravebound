@@ -81,13 +81,14 @@ func run() -> void:
 	expect(not field.safe and hero.enabled,"depart")
 	expect(fighter.aim().x>0.98,"mouse to world "+str(fighter.aim()))
 	expect(hero.view.sprite_frames.get_frame_count("combat")==528,"combat sheet")
-	expect(field.sound.streams.size()==11,"sound bank")
+	expect(field.sound.streams.size()==12 and field.sound.streams.has(&"menu"),"sound bank")
 	var hashes := {}
 	for cue in field.sound.streams:
 		var data: PackedByteArray = field.sound.streams[cue].data
-		expect(data.size()>12000 and data.count(0)<data.size()*0.5,"sample "+str(cue))
+		var valid_length := data.size()==5280 if cue==&"menu" else data.size()>12000
+		expect(valid_length and data.count(0)<data.size()*0.5,"sample "+str(cue))
 		hashes[hash(data)]=true
-	expect(hashes.size()==11,"unique sound cues")
+	expect(hashes.size()==12,"unique sound cues")
 	await press("strike")
 	await ticks(3)
 	expect(fighter.phase==P.WINDUP and target.vitals.health==135,"windup harmless")

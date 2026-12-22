@@ -42,6 +42,21 @@ func run() -> void:
 	await press("interact")
 	await ticks(43)
 	expect(director.forest and world.discovered==["haven","forest"],"physical entry")
+	var probe = director.spawn(director.K.HOUND,hero.position+Vector2(100,0),false)
+	var old_rng: int = loot.rng.state
+	loot.rng.seed = 285
+	var gear := {}
+	var original_count: int = loot.ground.size()
+	for i in 500:
+		loot.drop(probe)
+	for i in range(original_count,loot.ground.size()):
+		var id: String = loot.ground[i].id
+		if DB.ITEMS[id].slot>=0:
+			gear[id] = true
+	expect(gear.size()==DB.FOREST_WEAR.size() and gear.keys().all(func(id): return id in DB.FOREST_WEAR),"exclusive woodland clothing")
+	loot.ground.resize(original_count)
+	loot.rng.state = old_rng
+	probe.release()
 	var events := {}
 	var rooms := {}
 	for seed_value in 40:

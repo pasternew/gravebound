@@ -1,21 +1,12 @@
 extends "res://ui/panel.gd"
 
 const BG := preload("res://art/twilight.png")
-const HERO := preload("res://art/warden.png")
-const HOME := ["Играть","Управление","Настройки","Выйти"]
-const SETTINGS := ["Громкость","Экран","Эффекты","Назад"]
-const TIPS := [
-	["WASD  /  ↑↓←→","Движение"],["Shift  /  Пробел","Бег  /  перекат"],["ЛКМ  /  ПКМ","Удар  /  особый приём"],["Ctrl","Блок и парирование"],
-	["V  /  держать ЛКМ","Тяжёлый  /  заряд"],["1  /  2  /  X","Ближнее  /  дальнее  /  смена"],["T  /  Z","Автобой  /  масштаб"],["E","Разговор, ворота и сундук"],
-	["M  /  J","Поселение  /  задания"],
-	["Tab  /  3–6","Рюкзак  /  зелья"],["B в рюкзаке","Кузница"],["P  /  K","Герой и оружие  /  навыки"],["Q  R  F  C","Активные умения"],["Enter  /  Esc","Чат  /  пауза"]
-]
+const HOME := ["Создать героя","Управление","Настройки","Выйти"]
 var page := 0
 var active := 0
 var time := 0.0
 var logo := preload("res://ui/crest.gd").new()
 var game: Node
-var volume := 10
 var saved := false
 
 func setup(parent: Node) -> void:
@@ -35,24 +26,29 @@ func open(next := 0) -> void:
 
 func rows() -> Array:
 	match page:
-		1: return ["Назад"]
-		2: return SETTINGS
 		3: return ["Остаться","Выйти"]
 		4: return ["Сохранить сейчас","Назад"] if game.profile.enabled else ["Назад"]
 		5: return ["Отмена","Восстановить"]
 		6: return ["Остаться","Выйти без записи"]
 	if game.started:
-		return ["Продолжить","Управление","Настройки","Сохранение","Выйти"]
+		var paused := ["Продолжить","Управление","Настройки","Сохранение"]
+		if game.world.arena.safe and not game.world.travelling:
+			paused.append("В главное меню")
+		return paused+["Выйти"]
 	if game.profile.manual_at and game.profile.enabled:
-		return ["Продолжить","Управление","Настройки","Восстановить","Выйти"]
+		return ["Продолжить","Управление","Настройки","Восстановить","Выбор героя","Выйти"]
+	if game.profile.sequence:
+		return ["Продолжить","Управление","Настройки","Выбор героя","Выйти"]
+	if game.profile.warning:
+		return ["Выбор героя","Управление","Настройки","Выйти"]
 	return HOME
 
 func area(i: int) -> Rect2:
 	match page:
-		1: return Rect2(237,299,166,32)
-		2: return Rect2(188,109+39*i,264,34)
 		3: return Rect2(218,175+39*i,204,34)
 		4,5,6: return Rect2(218,198+39*i,204,34)
+	if rows().size()==6:
+		return Rect2(61,148+31*i,194,30)
 	if rows().size()==5:
 		return Rect2(61,160+35*i,194,32)
 	return Rect2(61,166+39*i,194,34)
@@ -63,29 +59,23 @@ func back() -> void:
 	elif game.started:
 		game.play()
 
-func choose(i: int, step := 1) -> void:
+func choose(i: int) -> void:
+	game.world.arena.sound.play(&"menu")
 	match page:
 		0:
-			if i==0:
-				game.play()
-			elif rows().size()==5:
-				open([0,1,2,4 if game.started else 5,3][i])
-			else:
-				open(i)
-		1: open()
-		2:
-			match i:
-				0:
-					volume = posmod(volume+step,11)
-					AudioServer.set_bus_volume_db(0,linear_to_db(maxf(0.001,volume/10.0)))
-					AudioServer.set_bus_mute(0,volume==0)
-				1:
-					var window := get_window()
-					window.mode = Window.MODE_WINDOWED if window.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
-				2:
-					var fx: Node = game.world.arena.effects
-					fx.reduced = not fx.reduced
-				3: open()
+			match rows()[i]:
+				"Продолжить": game.play()
+				"Создать героя": game.heroes.open(0)
+				"Выбор героя": game.heroes.open()
+				"В главное меню":
+					if not game.profile.dirty or game.profile.save():
+						get_tree().reload_current_scene()
+				"Сохранение": open(4)
+				"Восстановить": open(5)
+				"Выйти": open(3)
+				_:
+					hide()
+					game.preferences.open(2-i)
 		3:
 			if i==1:
 				if game.profile.enabled and game.profile.dirty and not game.profile.save():
@@ -120,7 +110,7 @@ func handle(event: InputEvent) -> void:
 			if area(i).has_point(event.position):
 				active = i
 				if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-					choose(i,-1 if event.position.x<320 else 1)
+					choose(i)
 				return
 	if event.is_action_pressed("ui_down"):
 		active = (active+1)%rows().size()
@@ -128,15 +118,11 @@ func handle(event: InputEvent) -> void:
 		active = posmod(active-1,rows().size())
 	elif event.is_action_pressed("ui_accept"):
 		choose(active)
-	elif page==2 and active!=3:
-		if event.is_action_pressed("ui_left"):
-			choose(active,-1)
-		elif event.is_action_pressed("ui_right"):
-			choose(active)
 
 func _process(dt: float) -> void:
 	if visible:
-		time += dt
+		if not game.world.arena.effects.reduced:
+			time += dt
 		queue_redraw()
 
 func _stamp(seconds: int) -> String:
@@ -147,24 +133,23 @@ func _stamp(seconds: int) -> String:
 
 func _draw() -> void:
 	draw_texture(BG,Vector2.ZERO)
-	draw_texture_rect_region(HERO,Rect2(374,196,128,128),Rect2(384,64*(int(time*6)%8),64,64))
+	var hero: Node = game.world.player
+	var tex: Texture2D = hero.view.outfit_texture(hero.view.appearance,int(time*6)%8,6)
+	draw_texture_rect(tex,Rect2(374,196,128,128),false)
 	for i in 26:
 		draw_circle(Vector2(512,272),i+sin(time*5)*2+3,Color("ff742708"))
 	for j in 59:
 		var y := fposmod(j*33-time*(5+j%15),343)
 		var x := 274+j*81%361+sin(j+time)*6
 		draw_rect(Rect2(round(x),round(y),2,1),Color(GOLD,0.5+0.45*sin(j+time*2)))
+	if page==0 and (game.started or game.profile.sequence):
+		frame(Rect2(320,304,237,27),TRIM,Color("141021ee"))
+		gem(334,317,4,JADE)
+		middle("%s   ·   Ур. %d"%[hero.hero_name,hero.level],442,322,12,CREAM,203)
 	if page!=0:
 		draw_rect(Rect2(0,0,640,360),Color("0c091589"))
-		frame(Rect2(139,22,362,316) if page==1 else Rect2(156,55,328,236),GOLD)
-	if page==1:
-		middle("Управление",320,52,16,GOLD)
-		for j in TIPS.size():
-			label(TIPS[j][0],166,76+j*16,12,JADE)
-			label(TIPS[j][1],288,76+j*16,12,CREAM)
-	elif page==2:
-		middle("Настройки",320,92,16,GOLD)
-	elif page==3:
+		frame(Rect2(156,55,328,236),GOLD)
+	if page==3:
 		middle("Выйти из игры?",320,99,16,GOLD)
 		middle("Следующий вход — в убежище.",320,127,12,CREAM,308)
 		middle("Временные дары исчезнут.",320,144,12,CREAM,308)
@@ -199,9 +184,4 @@ func _draw() -> void:
 		middle(game.profile.warning,320,350,12,tint,344)
 	for i in rows().size():
 		var txt: String = rows()[i]
-		if page==0 and i==0 and (game.started or game.profile.sequence>0):
-			txt = "Продолжить"
-		if page==2 and i<3:
-			var value: String = [str(volume*10)+" %","Полный" if get_window().mode==Window.MODE_FULLSCREEN else "Окно","Снижены" if game.world.arena.effects.reduced else "Полные"][i]
-			txt += "   ‹  "+value+"  ›"
 		button(txt,area(i),active==i)

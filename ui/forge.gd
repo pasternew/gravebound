@@ -27,6 +27,8 @@ var choice := 0
 var cursor := Vector2.ZERO
 var flash := 0.0
 var hovering := -1
+var glow := preload("res://ui/focus_glow.gd").new()
+var feedback := ""
 
 func show_item(owner_bag,index: int) -> void:
 	bag = owner_bag
@@ -64,7 +66,15 @@ func action(i: int) -> Rect2:
 
 func confirm() -> void:
 	if bag.craft(slot,op,choice):
-		flash = 0.55
+		var updated: Dictionary = bag.upgrades[slot]
+		match op:
+			0: feedback = "Закалка  +%d"%updated.plus
+			1: feedback = "Чары • "+Forge.ELEMENT[updated.enchant]
+			2: feedback = "Ковка • %s %+d"%[DB.LABELS[updated.affix],updated.roll]
+			3: feedback = DB.RANKS[bag.rarity_at(slot)]
+			4: feedback = "Руна • "+Forge.RUNES[updated.rune]
+			5: feedback = "Путь • "+Forge.BRANCHES[updated.path]
+		flash = 1.15
 	queue_redraw()
 
 func handle(event: InputEvent) -> void:
@@ -119,7 +129,10 @@ func handle(event: InputEvent) -> void:
 	queue_redraw()
 
 func _process(dt: float) -> void:
-	if visible and flash>0:
+	if not is_visible_in_tree() or not bag:
+		return
+	glow.update(self,hovering if hovering>=0 else op,dt,bag.hero.combat.field.effects.reduced)
+	if flash>0:
 		flash = maxf(0,flash-dt)
 		queue_redraw()
 
@@ -221,6 +234,11 @@ func _draw() -> void:
 	var size := 52 if dense else 64
 	var center := Vector2(116,132 if dense else 141)
 	var ring := 34 if dense else 43
+	var t := clampf((1.15-flash)/0.55,0,1)
+	var animate: bool = t<1 and not bag.hero.combat.field.effects.reduced
+	if animate:
+		draw_circle(center,ring-3,Color(GOLD,0.26*(1-t)))
+		size += roundi(sin(t*PI)*8)
 	for radius in [ring,ring-4]:
 		draw_arc(center,radius,0,TAU,48,tint.darkened(0.35))
 	for i in 20:
@@ -233,12 +251,12 @@ func _draw() -> void:
 		Arsenal.icon(self,kind,center,size)
 	else:
 		DB.icon(self,DB.ITEMS[bag.cells[slot]].icon,center,size)
-	if flash>0:
-		var t := 1.0-flash/0.55
+	if animate:
 		for i in 17:
 			var delta := Vector2.from_angle(i*TAU/17)
-			var pos := center+delta*(22+t*(24+i%5*4))
+			var pos := center+delta*(17+t*(ring-10+i%5*3))
 			draw_line(pos,pos+delta*5,Color(GOLD,1-t),2)
+		draw_arc(center,ring+6*(1-t),0,TAU,48,Color(CREAM,1-t),2)
 	var title: String = Arsenal.TITLES[kind] if slot>=bag.END else DB.ITEMS[bag.cells[slot]].title
 	middle(title+"  +%d"%state.plus,116,182 if dense else 203,12,CREAM,184)
 	middle(DB.RANKS[rank],116,198 if dense else 220,11,tint)
@@ -251,6 +269,9 @@ func _draw() -> void:
 		button(SERVICE[i],action(i),i==op or i==hovering)
 		if i==op:
 			draw_line(action(i).position+Vector2(14,29),action(i).end-Vector2(14,5),GOLD)
+		if i==glow.index:
+			var line := action(i)
+			draw_line(line.position+Vector2(14,5),line.position+Vector2(14+glow.lift(i,112),5),CREAM)
 	var lines := detail(state,kind>=0)
 	if options()>1:
 		button("‹",LEFT,LEFT.has_point(cursor))
@@ -299,7 +320,7 @@ func _draw() -> void:
 	if hint:
 		middle(hint,500,279,11,GOLD,233)
 	elif flash>0:
-		middle("Улучшение применено",500,279,11,JADE)
+		middle(feedback,500,279,11,JADE,233)
 	elif why=="Не хватает ресурсов":
 		middle(missing,500,279,11,RED,233)
 	elif why:

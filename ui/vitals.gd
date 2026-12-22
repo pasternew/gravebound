@@ -17,17 +17,34 @@ const ICONS := [
 var target := Vector3.ONE
 var shown := Vector3.ONE
 var values := Vector3i.ZERO
-const WEAPONS := preload("res://art/arms.png")
+var shown_xp := 0.0
+var level_timer := 0.0
+var prior_level := 0
+var inspecting := false
+var preferences: Node
 var hero: Node
 var last_display := []
 var paused := false
 
 func bind(vitals: Node) -> void:
 	hero = vitals.get_parent()
-	hero.progress_changed.connect(queue_redraw)
+	preferences = get_parent().get_parent().preferences
+	prior_level = hero.level
+	shown_xp = _xp()
+	hero.progress_changed.connect(_progress)
 	hero.outfit_changed.connect(queue_redraw)
 	vitals.changed.connect(_sync.bind(vitals))
 	_sync(vitals)
+
+func _xp() -> float:
+	return 1.0 if hero.level==100 else float(hero.xp)/hero.career.required(hero.level)
+
+func _progress() -> void:
+	if hero.level!=prior_level:
+		level_timer = 1.2 if hero.level>prior_level and hero.enabled else 0.0
+		prior_level = hero.level
+		shown_xp = 0.0
+	queue_redraw()
 
 func _sync(vitals: Node) -> void:
 	values = Vector3i(ceil(vitals.health),ceil(vitals.mana),ceil(vitals.stamina))
@@ -35,15 +52,27 @@ func _sync(vitals: Node) -> void:
 	queue_redraw()
 
 func _process(dt: float) -> void:
-	if not hero or paused:
+	if not hero or paused or get_tree().paused:
 		return
 	var combat: Node = hero.combat
+	var reduced: bool = combat.field.effects.reduced
+	var over := Rect2(7,8,188,65).has_point(get_local_mouse_position())
+	if inspecting!=over:
+		inspecting = over
+		queue_redraw()
+	var fraction := _xp()
+	if shown_xp!=fraction or level_timer>0:
+		shown_xp = fraction if reduced else move_toward(shown_xp,fraction,dt*2.7)
+		level_timer = 0.0 if reduced else maxf(0,level_timer-dt)
+		queue_redraw()
 	var display := [combat.weapon.kind,combat.loadout[0].kind,combat.loadout[combat.secondary].kind,combat.auto,combat.field.safe,combat.field.effects.reduced,ceili(20*combat.cooldowns[combat.weapon.style]/combat.weapon.cooldown)]
+	display.append(preferences.keys.get("blade",0))
+	display.append(preferences.keys.get("ranged",0))
 	if display!=last_display:
 		last_display = display
 		queue_redraw()
 	if shown != target:
-		shown = shown.move_toward(target,dt*1.6)
+		shown = target if reduced else shown.move_toward(target,dt*1.6)
 		queue_redraw()
 
 func _badge(p: Vector2, width: float, height: float, c: Color) -> void:
@@ -71,6 +100,12 @@ func _portrait() -> void:
 	for side in [-1,1]:
 		_badge(center+Vector2(23*side,0),3,5,RIM)
 		draw_rect(Rect2(center+Vector2(23*side-1,-2),Vector2(2,4)),LIGHT)
+	if level_timer>0:
+		var phase := 1-level_timer/1.2
+		for i in 12:
+			var radial := Vector2.from_angle(phase*0.5+i*TAU/12)
+			var p := center+radial*(16+phase*13)
+			draw_line(p.round(),(p+radial*5).round(),Color(LIGHT,1-phase),2)
 	var plate := Vector2(34,56)
 	var half := maxi(11,4*str(hero.level).length()+4)
 	_badge(plate,half+2,10,BASE)
@@ -93,8 +128,13 @@ func _loadout() -> void:
 		if selected:
 			var ready: float = 1.0-combat.cooldowns[style]/combat.weapon.cooldown
 			draw_rect(Rect2(p.x-10,40,round(20*ready),2),Color("68ffda"))
-		_badge(p+Vector2(-11,11),5,5,BASE)
-		_digits(slot+1,p+Vector2(-10,11),1,LIGHT)
+		var key: String = preferences.key_label("blade" if slot==0 else "ranged")
+		if key=="Пробел":
+			key = "Spc"
+		var width := clampi(ceili(ThemeDB.fallback_font.get_string_size(key,0,-1,9).x),8,28)
+		var at := p+Vector2(-16,7)
+		draw_rect(Rect2(at,Vector2(width+2,11)),BASE)
+		draw_string(ThemeDB.fallback_font,at+Vector2(1,9),key,HORIZONTAL_ALIGNMENT_CENTER,width,9,LIGHT)
 	if combat.auto:
 		draw_arc(Vector2(598,52),5,0,TAU,16,Color("83f7e9"))
 		draw_circle(Vector2(598,52),2,LIGHT)
@@ -129,7 +169,12 @@ func _draw() -> void:
 					draw_rect(Rect2(57+col,y+row,1,1),palette[2 if row<2 else 1])
 	draw_rect(Rect2(46,50,109,6),BASE)
 	draw_rect(Rect2(50,51,103,4),Color("412a49"))
-	var progress: float = 1.0 if hero.level==100 else float(hero.xp)/hero.career.required(hero.level)
-	draw_rect(Rect2(51,52,round(progress*100),2),Color("d9a1ff"))
+	draw_rect(Rect2(51,52,round(shown_xp*100),2),Color("d9a1ff"))
+	var nameplate: String = hero.hero_name
+	if inspecting:
+		nameplate = "Макс. уровень" if hero.level==100 else "Опыт  %d / %d"%[hero.xp,hero.career.required(hero.level)]
+	var width := mini(138,ceili(ThemeDB.fallback_font.get_string_size(nameplate,0,-1,11).x))
+	draw_rect(Rect2(46,56,width+14,16),Color(BASE,0.9))
+	draw_string(ThemeDB.fallback_font,Vector2(52,68),nameplate,HORIZONTAL_ALIGNMENT_LEFT,width,11,LIGHT if not inspecting else Color("e6bfff"))
 	_portrait()
 	_loadout()

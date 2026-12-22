@@ -28,6 +28,7 @@ var regen_time := 0.0
 var weapon_view := preload("res://actors/weapon_view.gd").new()
 var hurtbox: Area2D
 var level := 1
+var hero_name := "Страж"
 var xp := 0
 var hit_time := 0.0
 var looks: Array[String] = ["","","","","","","","","",""]

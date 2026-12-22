@@ -46,6 +46,25 @@ var result := ""
 var confirming := false
 var read_only := false
 var faces: Texture2D
+var glow := preload("res://ui/focus_glow.gd").new()
+var clock := 0.0
+
+func _process(dt: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var active := selected
+	if station==MAP:
+		for i in rows.size():
+			if row_rect(i).has_point(pointer) or _pin(i).distance_to(pointer)<12:
+				active = i
+		if not world.arena.effects.reduced:
+			clock += dt
+			queue_redraw()
+	else:
+		for i in mini(5,rows.size()-first):
+			if row_rect(i).has_point(pointer):
+				active = first+i
+	glow.update(self,active,dt,world.arena.effects.reduced)
 
 func setup(court: Node) -> void:
 	world = court
@@ -180,20 +199,32 @@ func _pin(i: int) -> Vector2:
 
 func _map() -> void:
 	label("Карта поселения",37,44,17,GOLD)
+	gem(247,39,4,CREAM)
+	label("Вы здесь",258,43,11,CREAM)
 	frame(Rect2(30,51,322,273))
 	draw_texture_rect(preload("res://art/haven.png"),Rect2(34,55,314,265),false,Color("c4b8c5"))
+	var player_pos: Vector2 = (Vector2(34,55)+(world.player.position-Vector2(1024,0))*0.49).round()
+	var target := _pin(selected)
+	var line := player_pos.direction_to(target)
+	var offset := 0 if world.arena.effects.reduced else int(clock*18)%9
+	for step in range(7+offset,int(player_pos.distance_to(target))-12,9):
+		var dot := (player_pos+line*step).round()
+		draw_circle(dot,2,INK)
+		draw_circle(dot,1,CREAM)
 	for i in ROLES.size():
 		var p := _pin(i)
 		var r := row_rect(i)
 		var hot := i==selected or r.has_point(pointer) or p.distance_to(pointer)<12
-		var tint := JADE if hot else GOLD
-		draw_circle(p,12,INK)
+		var tint := JADE if hot or i==9 else GOLD
+		draw_circle(p,12+glow.lift(i,2),INK)
 		draw_arc(p,10,0,TAU,24,tint,2)
+		if i==selected:
+			draw_arc(p,13,0,TAU,24,JADE)
 		middle(str(i+1),p.x,p.y+4,11,tint,20)
 		if hot:
 			draw_rect(r,Color("433043"))
 		label(str(i+1),373,r.position.y+16,11,tint)
-		label(ROLES[i],396,r.position.y+16,12,tint if hot else CREAM,201)
+		label(ROLES[i],396,r.position.y+16,12,tint if hot or i==9 else CREAM,201)
 		if i<STORE:
 			label("ур. %d"%world.town.levels[i],564,r.position.y+16,10,DIM)
 		if i==BOARD and world.contracts.ready_count():
@@ -202,6 +233,8 @@ func _map() -> void:
 			var visited: bool = world.TERRITORIES[i-6] in world.discovered
 			var done: bool = (i==7 and world.cleared) or (i==9 and world.forest_cleared)
 			label("Пройдено" if done else ("Открыто" if visited else "Впервые"),550,r.position.y+16,10,JADE if done else DIM)
+	draw_circle(player_pos,6,INK)
+	gem(player_pos.x,player_pos.y,4,CREAM)
 	button("Начать забег" if selected in [7,9] else ("Тренироваться" if selected==8 else "Перейти"),Rect2(362,281,229,35),true)
 
 func _draw() -> void:
@@ -239,11 +272,14 @@ func _draw() -> void:
 		var active := selected==first+j
 		frame(r,GOLD if active else (JADE if r.has_point(pointer) else TRIM),Color("462a36") if active else BASE)
 		if item:
-			DB.icon(self,item.icon,r.position+Vector2(19,17),26)
+			DB.icon(self,item.icon,r.position+Vector2(19,17),24+glow.lift(first+j))
 		else:
 			gem(53,r.position.y+17,5,JADE if entry.action else GOLD)
 		label(entry.title,70,r.position.y+15,11,tint if item else CREAM,209)
-		label(entry.progress if station==BOARD else entry.category,70,r.position.y+27,10,DIM,209)
+		var subtitle: String = entry.progress if station==BOARD else entry.category
+		if station==BOARD and entry.action=="Забрать награду":
+			gem(271,r.position.y+17,4,JADE)
+		label(subtitle,70,r.position.y+27,10,JADE if station==BOARD and entry.action=="Забрать награду" else DIM,209)
 	if not rows:
 		middle("Здесь пока пусто",160,202,13,DIM,220)
 		middle("Выберите другую вкладку",451,193,12,DIM,282)

@@ -29,7 +29,7 @@ signal visit(index: int)
 var sentries: Array[Node2D] = []
 var travelling := false
 const TERRITORIES := ["haven","necropolis","training","forest"]
-const FOREST_GATE := HAVEN+Vector2(223,-38)
+const FOREST_GATE := HAVEN+Vector2(75,-13)
 var forest_cleared := false
 var terrain := Sprite2D.new()
 var sign := preload("res://world/trail_sign.gd").new()

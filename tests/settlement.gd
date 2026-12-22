@@ -33,6 +33,7 @@ func run() -> void:
 	click(Vector2(487,24))
 	await ticks(2)
 	expect(menu.visible and menu.station==7,"hud map")
+	await ticks(10)
 	await snap("town_map")
 	click(menu.EXIT.get_center())
 	await ticks(4)

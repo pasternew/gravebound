@@ -20,6 +20,7 @@ var hover := -1
 var confirm := false
 var message := ""
 var arm_order: Array[int] = []
+var glow := preload("res://ui/focus_glow.gd").new()
 
 func setup(actor: Node) -> void:
 	hero = actor
@@ -30,6 +31,13 @@ func setup(actor: Node) -> void:
 func open() -> void:
 	show()
 	_switch(0)
+
+func _process(dt: float) -> void:
+	if is_visible_in_tree():
+		glow.update(self,hover if hover>=0 else focus,dt,hero.combat.field.effects.reduced)
+
+func _key_name(i: int) -> String:
+	return hero.combat.field.get_parent().get_parent().preferences.key_label("spell_%d"%i)
 
 func _switch(i: int) -> void:
 	page = posmod(i,3)
@@ -70,7 +78,7 @@ func _key(i: int) -> Rect2:
 func _bind(i: int) -> void:
 	if career.equip_spell(_spell(focus),i):
 		hero.combat.field.sound.play(&"gate")
-		message = "Назначено на "+spells.KEYS[i]
+		message = "Назначено на "+_key_name(i)
 	else:
 		message = "Только в убежище"
 
@@ -134,10 +142,35 @@ func handle(event: InputEvent) -> void:
 					for i in 4:
 						if _key(i).has_point(mouse):
 							_bind(i)
-	elif event is InputEventKey and event.pressed and not event.echo:
+	elif (event is InputEventKey or event is InputEventJoypadButton) and event.pressed and not event.is_echo():
 		mouse = Vector2(-1,-1)
 		hover = -1
 		var step: int = [1,6,10][page]
+		if page==2:
+			for i in 4:
+				if event.is_action_pressed("spell_%d"%i):
+					_bind(i)
+					queue_redraw()
+					return
+		if event is InputEventJoypadButton:
+			match event.button_index:
+				JOY_BUTTON_LEFT_SHOULDER: _switch(page-1)
+				JOY_BUTTON_RIGHT_SHOULDER: _switch(page+1)
+				JOY_BUTTON_B: closed.emit()
+				JOY_BUTTON_A:
+					if page==0:
+						_allocate(false)
+					else:
+						_buy()
+				JOY_BUTTON_Y:
+					if page==0:
+						_buy()
+				JOY_BUTTON_DPAD_LEFT: focus = posmod(focus-1,count)
+				JOY_BUTTON_DPAD_RIGHT: focus = (focus+1)%count
+				JOY_BUTTON_DPAD_UP: focus = posmod(focus-step,count)
+				JOY_BUTTON_DPAD_DOWN: focus = (focus+step)%count
+			queue_redraw()
+			return
 		var key: int = event.physical_keycode
 		match key:
 			KEY_1,KEY_2,KEY_3: _switch(key-KEY_1)
@@ -150,10 +183,8 @@ func handle(event: InputEvent) -> void:
 					_allocate(event.shift_pressed)
 				else:
 					_buy()
-			KEY_Q,KEY_R,KEY_F,KEY_C:
-				if page==2:
-					_bind([KEY_Q,KEY_R,KEY_F,KEY_C].find(key))
-				elif page==0 and key==KEY_R:
+			KEY_R:
+				if page==0:
 					_buy()
 	queue_redraw()
 
@@ -184,12 +215,12 @@ func _attributes() -> void:
 		var y := 100+41*i
 		var hot := i==hover or (hover<0 and i==focus)
 		draw_rect(r.grow(-1),HALF if hot else BASE)
-		DB.icon(self,CRESTS[i],Vector2(50,y+5),32)
+		DB.icon(self,CRESTS[i],Vector2(50,y+5),30+glow.lift(i))
 		label(career.ATTRIBUTES[i],73,y,12,GOLD if hot else CREAM)
 		label(career.EFFECTS[i],73,y+15,10,DIM,228)
 		middle(str(career.attributes[i]),311,y+8,15,JADE,40)
 		button("+",Rect2(336,y-11,34,32),hot and career.points()>0)
-	middle("Страж могил",504,79,16,GOLD,204)
+	middle(glow.fit(hero.hero_name,16,202),504,79,16,GOLD,204)
 	var need: int = career.required(hero.level)
 	middle("Высший уровень" if hero.level==100 else "%d / %d опыта"%[hero.xp,need],504,98,11,CREAM,204)
 	draw_rect(Rect2(414,105,181,5),HALF)
@@ -221,7 +252,7 @@ func _weapons(id: int) -> void:
 		var c := r.get_center()
 		var tint: Color = DB.COLORS[hero.bag.rarity_at(slot)]
 		frame(r,GOLD if i==focus else (JADE if i==hover else tint.darkened(0.55)),INK.lerp(tint,0.17 if i in [focus,hover] else 0.06))
-		Arsenal.icon(self,kind,c-Vector2(0,2),36)
+		Arsenal.icon(self,kind,c-Vector2(0,2),36+glow.lift(i,6))
 		draw_rect(Rect2(r.position.x+6,r.end.y-5,r.size.x-12,2),tint)
 		var level := str(hero.mastery(kind))
 		draw_rect(Rect2(r.position.x+4,r.end.y-16,level.length()*6+2,11),INK)
@@ -238,9 +269,13 @@ func _weapons(id: int) -> void:
 	if weapon.rank>0:
 		title += " +%d"%weapon.rank
 	middle(title,504,80,16,color,200)
-	var rarity: int = hero.bag.rarity_at(hero.bag.slot_for(id))
+	var source_slot: int = hero.bag.slot_for(id)
+	var rarity: int = hero.bag.rarity_at(source_slot)
+	var provenance := ""
+	if source_slot<hero.bag.END:
+		provenance = ["","  ·  Забытый лес","  ·  Погост"][DB.region(hero.bag.cells[source_slot])]
 	Arsenal.icon(self,id,Vector2(504,107),48)
-	middle(DB.RANKS[rarity],504,142,10,DB.COLORS[rarity],198)
+	middle(DB.RANKS[rarity]+provenance,504,142,10,DB.COLORS[rarity],198)
 	middle("Урон %d   ·   Крит %d%%"%[roundi(career.weapon_power(weapon)),roundi(career.crit_chance(weapon)*100)],504,158,12,CREAM,206)
 	middle(Arsenal.PASSIVES[id],504,177,11,DIM,206)
 	middle(Arsenal.ACTS[id],504,196,13,GOLD,206)
@@ -261,7 +296,7 @@ func _book(id: int) -> void:
 		var chosen := _spell(focus)==n
 		if chosen or n==id:
 			frame(r,GOLD if chosen else JADE)
-		Sigil.draw(self,n,r.get_center())
+		Sigil.draw(self,n,r.get_center()-Vector2(0,glow.lift(i,2)))
 		if n in career.loadout:
 			gem(r.end.x-4,r.end.y-5,3,GOLD)
 	var hue := Color(Boons.HUES[id/6])
@@ -281,7 +316,7 @@ func _book(id: int) -> void:
 		var r := _key(i)
 		frame(r,JADE if r.has_point(mouse) else TRIM)
 		Sigil.draw(self,career.loadout[i],r.get_center())
-		label(spells.KEYS[i],r.position.x+4,r.end.y-4,9,GOLD)
+		label(_key_name(i),r.position.x+4,r.end.y-4,9,GOLD,38)
 	button("Высший ранг" if career.ranks[_spell(focus)]>=5 else "Улучшить умение",BUY,BUY.has_point(mouse))
 
 func _spell(index: int) -> int:

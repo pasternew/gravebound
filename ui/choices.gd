@@ -11,6 +11,11 @@ var model: Draft
 var focus := 0
 var mouse := Vector2(-1,-1)
 var removing := false
+var glow := preload("res://ui/focus_glow.gd").new()
+
+func _process(dt: float) -> void:
+	if is_visible_in_tree():
+		glow.update(self,focus,dt,hero.combat.field.effects.reduced)
 
 func setup(actor: Node) -> void:
 	hero = actor
@@ -91,7 +96,9 @@ func _draw() -> void:
 	if model.pending>1:
 		label("Выборов  %d"%model.pending,540,27,11,JADE)
 	for i in model.offers.size():
+		draw_set_transform(Vector2(0,-glow.lift(i,3)))
 		_card(i,model.offers[i])
+	draw_set_transform(Vector2.ZERO)
 	if model.rerolls:
 		button("R   Обновить   ·   %d"%model.rerolls,REROLL,REROLL.has_point(mouse))
 	else:
@@ -124,7 +131,7 @@ func _card(index: int,id: int) -> void:
 	for k in 6:
 		var p := Vector2(cx,113)+Vector2.from_angle(k*TAU/6)*27
 		gem(p.x,p.y,2,color)
-	DB.icon(self,Boons.ICONS[key],Vector2(cx,113),42)
+	DB.icon(self,Boons.ICONS[key],Vector2(cx,113),42+glow.lift(index,6))
 	middle(info[0],cx,159,13,CREAM,180)
 	for k in 3:
 		var n := model.rank(id)

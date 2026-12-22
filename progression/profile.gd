@@ -17,6 +17,25 @@ var manual_at := 0
 var incompatible := false
 
 func setup(court: Node, path := "user://warden") -> void:
+	var data := inspect(court,path)
+	if not enabled:
+		return
+	if data:
+		restore(data)
+	hero.progress_changed.connect(mark)
+	hero.bag.changed.connect(mark)
+	world.checkpoint.connect(_checkpoint)
+	last_position = hero.position
+
+func detach() -> void:
+	if hero and hero.progress_changed.is_connected(mark):
+		hero.progress_changed.disconnect(mark)
+		hero.bag.changed.disconnect(mark)
+		world.checkpoint.disconnect(_checkpoint)
+	enabled = false
+
+# Read-only scan for hero selection. Never apply a different hero just to show a card.
+func inspect(court: Node, path: String) -> Dictionary:
 	world = court
 	hero = world.player
 	root = path
@@ -36,27 +55,35 @@ func setup(court: Node, path := "user://warden") -> void:
 	if incompatible:
 		enabled = false
 		warning = "Профиль из новой версии. Запись отключена"
-		return
+		return {}
 	slots.sort_custom(func(a,b): return a.serial>b.serial)
-	for data in slots:
-		if restore(data):
-			sequence = data.serial
-			saved_at = data.get("saved_at",0)
-			if found>slots.size() or data.serial<slots[0].serial:
-				warning = "Загружена ручная копия" if data.has("_manual") else "Загружена резервная копия"
-			break
-	if found and sequence==0:
+	if slots:
+		var latest: Dictionary = slots[0]
+		sequence = latest.serial
+		saved_at = latest.get("saved_at",0)
+		if found>slots.size():
+			warning = "Загружена ручная копия" if latest.has("_manual") else "Загружена резервная копия"
+		return latest
+	if found:
 		enabled = false
 		warning = "Ошибка профиля. Запись отключена"
-		return
-	hero.progress_changed.connect(mark)
-	hero.bag.changed.connect(mark)
-	world.checkpoint.connect(_checkpoint)
-	last_position = hero.position
+	return {}
 
 func _checkpoint() -> void:
 	mark()
 	wait = 0.0
+
+# Creating a hero must never mutate the active profile before a successful write.
+func write_first(state: Dictionary) -> bool:
+	if not enabled or sequence or not _valid_snapshot(state):
+		return false
+	for suffix in ["0.sav","1.sav","-manual.sav"]:
+		if FileAccess.file_exists(root+suffix):
+			return false
+	state.version = VERSION
+	state.serial = 1
+	state.saved_at = int(Time.get_unix_time_from_system())
+	return _publish(root+"1.sav",var_to_bytes(state))
 
 func mark() -> void:
 	dirty = true
@@ -109,6 +136,12 @@ func _valid_world(state: Dictionary) -> bool:
 	return state.get("position",world.HAVEN) is Vector2
 
 func _valid_snapshot(state: Dictionary) -> bool:
+	if not state.get("hero_name","Страж") is String or not valid_name(state.get("hero_name","Страж")):
+		return false
+	if not state.get("dye",0) is int or not state.get("eyes",0) is int:
+		return false
+	if state.get("dye",0) not in range(6) or state.get("eyes",0) not in range(4):
+		return false
 	if not _valid_world(state):
 		return false
 	if not state.get("career") is Dictionary or not state.get("bag") is Dictionary or not state.get("dry") is int:
@@ -118,6 +151,12 @@ func _valid_snapshot(state: Dictionary) -> bool:
 	if not settlement is Dictionary or not jobs is Dictionary or not world.town.valid(settlement) or not world.contracts.valid(jobs):
 		return false
 	return hero.bag.valid(state.bag) and hero.career.valid(state.career)
+
+static func valid_name(value: String) -> bool:
+	if value.length()<1 or value.length()>14 or value.strip_edges()!=value:
+		return false
+	var rule := RegEx.create_from_string("^[А-Яа-яЁёA-Za-z][А-Яа-яЁёA-Za-z0-9 -]*$")
+	return rule.search(value)!=null
 
 func restore(state: Dictionary) -> bool:
 	if not _valid_snapshot(state) or not hero.career.restore(state.career):
@@ -132,7 +171,10 @@ func restore(state: Dictionary) -> bool:
 		for slot in looks.size():
 			if looks[slot] is String:
 				hero.looks[slot] = looks[slot]
+	hero.hero_name = state.get("hero_name","Страж")
+	hero.view.set_colors(state.get("dye",0),state.get("eyes",0))
 	hero.refresh_outfit()
+	hero.outfit_changed.emit()
 	world.town.restore(state.get("town",{}))
 	world.contracts.restore(state.get("contracts",{}))
 	world.run.loot.dry = clampi(state.dry,0,2)
@@ -185,6 +227,9 @@ func save(manual := false) -> bool:
 				bag.cells[bag.cells.find(id)] = ""
 	var state := {"version":VERSION,"serial":sequence+1,"career":hero.career.snapshot(),"bag":bag,"dry":world.run.loot.dry}
 	state.looks = hero.looks.duplicate()
+	state.hero_name = hero.hero_name
+	state.dye = hero.view.dye
+	state.eyes = hero.view.eyes
 	state.town = world.town.snapshot()
 	state.contracts = world.contracts.snapshot()
 	state.areas = world.discovered.duplicate()

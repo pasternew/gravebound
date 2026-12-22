@@ -25,7 +25,7 @@ func _draw() -> void:
 	for i in 8:
 		var p := Vector2(sin(clock+i*5)*22,-fposmod(clock*12+i*7,48))
 		draw_rect(Rect2(p.round(),Vector2(2,2)),Color("93feb9"))
-	if nearby:
-		var at := Vector2(-45,-48)
-		draw_string_outline(ThemeDB.fallback_font,at,"E   Забытый лес",0,-1,12,4,ink)
-		draw_string(ThemeDB.fallback_font,at,"E   Забытый лес",0,-1,12,Color("96f6c6"))
+	var at := Vector2(-46 if nearby else -36,-46)
+	var title := "E   Забытый лес" if nearby else "Забытый лес"
+	draw_string_outline(ThemeDB.fallback_font,at,title,0,-1,12,4,ink)
+	draw_string(ThemeDB.fallback_font,at,title,0,-1,12,Color("96f6c6"))

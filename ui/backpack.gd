@@ -6,6 +6,8 @@ const FIT := Rect2(29,304,180,28)
 const PREVIOUS := Rect2(492,54,23,23)
 const NEXT := Rect2(595,54,23,23)
 var order: Array = []
+const REGION := Rect2(241,13,85,26)
+var region := 0
 var copy_numbers := {}
 const EXIT := Rect2(596,13,28,26)
 const USE := Rect2(492,249,126,30)
@@ -27,6 +29,7 @@ var message := ""
 var smith := preload("res://ui/forge.gd").new()
 var fitting := preload("res://ui/fitting.gd").new()
 var idle := 0.0
+var glow := preload("res://ui/focus_glow.gd").new()
 signal closed
 
 func setup(actor: Node) -> void:
@@ -54,22 +57,39 @@ func _priority(i: int) -> int:
 	var item = DB.ITEMS[id]
 	if item.slot<0:
 		return (-3000000 if item.slot==-1 else -2000000)+item.rarity
+	# quality already includes each rarity increase at weight 100000.
 	return item.rarity*100000+bag.quality(bag.upgrades[i])
 
 func _sort_grid() -> void:
 	if not visible:
 		return
 	order = range(bag.BAG)
+	if region:
+		for i in bag.BAG:
+			var id: String = bag.cells[i]
+			if id and DB.region(id)!=region and (DB.region(id) or DB.ITEMS[id].slot>=0):
+				rects[i] = Rect2()
+				order.erase(i)
 	order.sort_custom(func(a,b):
 		var delta := _priority(a)-_priority(b)
 		return delta>0 if delta else a<b)
 	for n in order.size():
 		rects[order[n]] = Rect2(237+n%6*40,59+n/6*40,38,38)
 	order.append_array(range(bag.BAG,bag.END))
+	if selected not in order:
+		selected = order[0]
 	hover = -1
 	confirm = -1
 	copy_numbers.clear()
 	queue_redraw()
+
+func filter_region() -> void:
+	source = -1
+	dragged = false
+	region = (region+1)%3
+	_sort_grid()
+	selected = order[0]
+	message = ""
 
 func _step(delta: int) -> void:
 	selected = order[posmod(order.find(selected)+delta,order.size())]
@@ -88,6 +108,7 @@ func _cycle(delta: int) -> void:
 	message = ""
 
 func open() -> void:
+	region = 0
 	smith.hide()
 	fitting.hide()
 	cursor = Vector2(-1,-1)
@@ -166,6 +187,7 @@ func handle(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_Q: _cycle(-1)
+			KEY_L: filter_region()
 			KEY_E: _cycle(1)
 			KEY_DELETE: dismantle()
 			KEY_SPACE: action(selected)
@@ -195,6 +217,8 @@ func handle(event: InputEvent) -> void:
 			closed.emit()
 		elif SMITH.has_point(cursor):
 			open_forge()
+		elif REGION.has_point(cursor):
+			filter_region()
 		elif FIT.has_point(cursor):
 			open_fitting()
 		elif PREVIOUS.has_point(cursor) or NEXT.has_point(cursor):
@@ -247,6 +271,7 @@ func open_fitting() -> void:
 func _process(dt: float) -> void:
 	if not is_visible_in_tree() or smith.visible or fitting.visible:
 		return
+	glow.update(self,hover if not dragged else -1,dt,hero.combat.field.effects.reduced)
 	var last := int(idle)
 	idle = fposmod(idle+dt*6,8.0)
 	if last!=int(idle):
@@ -260,13 +285,14 @@ func _draw() -> void:
 	frame(Rect2(485,43,140,296))
 	label("СНАРЯЖЕНИЕ",20,32,12,GOLD)
 	button("B   Кузница",SMITH,SMITH.has_point(cursor))
-	label("Рюкзак",249,33,14,CREAM)
+	button(["Все ›","Лес ›","Погост ›"][region],REGION,REGION.has_point(cursor) or region!=0)
 	DB.icon(self,27,Vector2(341,26),22)
 	label(str(bag.gold),355,31,12,GOLD)
 	if bag.reserve.size():
 		button("Запас  ·  %d"%bag.reserve.size(),FETCH,FETCH.has_point(cursor))
 	button("×",EXIT,EXIT.has_point(cursor))
-	middle("Страж  ·  %d"%hero.level,119,76,12,GOLD,112)
+	middle(glow.fit(hero.hero_name,12,110),119,68,12,GOLD,112)
+	middle("Уровень %d"%hero.level,119,82,10,DIM,112)
 	for r in range(48,0,-1):
 		draw_circle(Vector2(119,143),r,Color("65b7ff04"))
 	draw_arc(Vector2(119,143),44,0,TAU,48,TRIM)
@@ -285,6 +311,8 @@ func _draw() -> void:
 	button("V   Примерка",FIT,FIT.has_point(cursor))
 	for i in rects.size():
 		var rect := rects[i]
+		if not rect.has_area():
+			continue
 		var id: String = bag.cells[i]
 		var item = DB.ITEMS.get(id)
 		var tint: Color = DB.COLORS[bag.rarity_at(i)] if item else Color("4c4054")
@@ -294,7 +322,9 @@ func _draw() -> void:
 		draw_rect(rect.grow(-3),Color("332735") if hot else INK.lerp(tint,0.10))
 		if item:
 			var dim: bool = (dragged and i==source) or (i>=bag.QUICK and not bag.total(id))
-			DB.icon(self,item.icon,rect.get_center(),32,Color(1,1,1,0.39 if dim else 1.0))
+			DB.icon(self,item.icon,rect.get_center(),32+glow.lift(i),Color(1,1,1,0.39 if dim else 1.0))
+			if i<bag.BAG and DB.region(id):
+				gem(rect.end.x-6,rect.position.y+6,3,JADE if DB.region(id)==1 else Color("cca2ff"))
 			draw_rect(Rect2(rect.position+Vector2(5,rect.size.y-4),Vector2(rect.size.x-10,2)),tint)
 			if bag.is_gear(i) and bag.upgrades[i].plus:
 				draw_rect(Rect2(rect.end-Vector2(21,17),Vector2(19,13)),INK)
@@ -312,6 +342,10 @@ func _draw() -> void:
 			DB.icon(self,GHOSTS[i-bag.BAG],rect.get_center(),26,Color(0.85,0.77,0.93,0.28))
 		if i>=bag.QUICK:
 			label(str(i-bag.QUICK+3),rect.position.x+3,rect.position.y+11,10,GOLD)
+		if dragged and source>=0 and source<bag.BAG and i>=bag.BAG and bag.cells[source]:
+			var target: int = DB.ITEMS[bag.cells[source]].slot
+			if (i>=bag.QUICK and target==-1) or i==bag.BAG+target:
+				draw_rect(rect.grow(-2),JADE,false,2)
 		if hot:
 			for corner in [rect.position,rect.end]:
 				gem(corner.x,corner.y,2,GOLD)
@@ -341,7 +375,10 @@ func details(at: int) -> void:
 		button("›",NEXT,NEXT.has_point(cursor))
 		middle("Копия %d/%d"%[copy_numbers.get(item.id,1),bag.stack_size(at)],555,69,10,GOLD,78)
 	else:
-		middle(category,555,67,11,DIM)
+		middle(category,555,62,10,DIM)
+	if DB.region(item.id) and not (at==selected and bag.stack_size(at)>1):
+		var forest := DB.region(item.id)==1
+		middle("Забытый лес" if forest else "Погост",555,74,10,JADE if forest else Color("cca2ff"))
 	draw_circle(Vector2(555,104),27,INK)
 	draw_arc(Vector2(555,104),28,0,TAU,36,tint)
 	DB.icon(self,item.icon,Vector2(555,104),48)
