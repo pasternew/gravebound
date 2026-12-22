@@ -2,7 +2,7 @@ extends "res://ui/panel.gd"
 
 const DB = preload("res://items/catalog.gd")
 const Forge = preload("res://items/tempering.gd")
-const HERO = preload("res://art/warden.png")
+const FIT := Rect2(29,304,180,28)
 const EXIT := Rect2(596,13,28,26)
 const USE := Rect2(492,249,126,30)
 const BREAK := Rect2(492,282,126,30)
@@ -21,6 +21,8 @@ var origin := Vector2.ZERO
 var dragged := false
 var message := ""
 var smith := preload("res://ui/forge.gd").new()
+var fitting := preload("res://ui/fitting.gd").new()
+var idle := 0.0
 signal closed
 
 func setup(actor: Node) -> void:
@@ -28,6 +30,9 @@ func setup(actor: Node) -> void:
 	bag = hero.bag
 	add_child(smith)
 	smith.hide()
+	add_child(fitting)
+	fitting.setup(actor)
+	hero.progress_changed.connect(queue_redraw)
 	for i in bag.BAG:
 		rects.append(Rect2(237+(i%6)*40,59+(i/6)*40,38,38))
 	for i in 12:
@@ -39,6 +44,8 @@ func setup(actor: Node) -> void:
 
 func open() -> void:
 	smith.hide()
+	fitting.hide()
+	cursor = Vector2(-1,-1)
 	selected = 0
 	source = -1
 	confirm = -1
@@ -74,11 +81,17 @@ func can_break() -> bool:
 	return selected<bag.BAG and bag.cells[selected]!="" and DB.ITEMS[bag.cells[selected]].slot>=0
 
 func handle(event: InputEvent) -> void:
+	if fitting.visible:
+		fitting.handle(event)
+		return
 	if smith.visible:
 		smith.handle(event)
 		return
 	if event.is_pressed() and not event.is_echo() and ((event is InputEventKey and event.physical_keycode==KEY_B) or (event is InputEventJoypadButton and event.button_index==JOY_BUTTON_RIGHT_SHOULDER)):
 		open_forge()
+		return
+	if event.is_pressed() and not event.is_echo() and ((event is InputEventKey and event.physical_keycode==KEY_V) or (event is InputEventJoypadButton and event.button_index==JOY_BUTTON_LEFT_SHOULDER)):
+		open_fitting()
 		return
 	if event is InputEventJoypadButton and event.pressed:
 		hover = -1
@@ -127,6 +140,8 @@ func handle(event: InputEvent) -> void:
 			closed.emit()
 		elif SMITH.has_point(cursor):
 			open_forge()
+		elif FIT.has_point(cursor):
+			open_fitting()
 		elif USE.has_point(cursor) and bag.cells[selected]:
 			action(selected)
 		elif BREAK.has_point(cursor):
@@ -162,6 +177,24 @@ func open_forge() -> void:
 		smith.show_item(bag,selected)
 	queue_redraw()
 
+func open_fitting() -> void:
+	source = -1
+	dragged = false
+	confirm = -1
+	hover = -1
+	message = ""
+	cursor = Vector2(-1,-1)
+	fitting.open(selected)
+	queue_redraw()
+
+func _process(dt: float) -> void:
+	if not is_visible_in_tree() or smith.visible or fitting.visible:
+		return
+	var last := int(idle)
+	idle = fposmod(idle+dt*6,8.0)
+	if last!=int(idle):
+		queue_redraw()
+
 func _draw() -> void:
 	draw_rect(Rect2(0,0,640,360),Color("080614d6"))
 	frame(Rect2(9,8,622,344),GOLD)
@@ -181,13 +214,18 @@ func _draw() -> void:
 		draw_circle(Vector2(119,143),r,Color("65b7ff04"))
 	draw_arc(Vector2(119,143),44,0,TAU,48,TRIM)
 	draw_arc(Vector2(119,143),40,0,TAU,48,Color("54425a"))
-	draw_texture_rect_region(HERO,Rect2(87,100,64,84),Rect2(144,11,32,42))
+	var appearance: Array[String] = []
+	for slot in 10:
+		appearance.append(hero.outfit(slot))
+	var show_back := selected in [bag.BAG+2,bag.BAG+8]
+	var model: Texture2D = hero.view.outfit_texture(appearance,int(idle),6 if show_back else 2)
+	draw_texture_rect(model,Rect2(55,80,128,128),false)
 	var stats := [["Здоровье",hero.vitals.max_health],["Мана",hero.vitals.max_mana],["Силы",hero.vitals.max_stamina],["Броня",hero.bonus("armor")],["Урон",str(hero.bonus("power"))+"%"],["Удача",hero.bonus("luck")]]
 	for j in stats.size():
 		label(stats[j][0],70,212+j*16,11,DIM)
 		label(str(stats[j][1]).trim_suffix(".0"),137,212+j*16,11,CREAM,30,HORIZONTAL_ALIGNMENT_RIGHT)
 	middle("Быстрые слоты",355,274,11,GOLD)
-	middle("ПКМ   ·   Использовать",119,324,11,DIM,196)
+	button("V   Примерка",FIT,FIT.has_point(cursor))
 	for i in rects.size():
 		var rect := rects[i]
 		var id: String = bag.cells[i]
@@ -204,6 +242,8 @@ func _draw() -> void:
 			if bag.is_gear(i) and bag.upgrades[i].plus:
 				draw_rect(Rect2(rect.end-Vector2(21,17),Vector2(19,13)),INK)
 				label("+%d"%bag.upgrades[i].plus,rect.end.x-21,rect.end.y-7,10,GOLD)
+			if i>=bag.BAG and i<bag.BAG+10 and hero.looks[i-bag.BAG]:
+				gem(rect.end.x-6,rect.position.y+6,4,JADE)
 			if item.slot<0:
 				draw_rect(Rect2(rect.end-Vector2(20,16),Vector2(17,12)),Color("100c19df"))
 				label(str(bag.total(id)),rect.end.x-24,rect.end.y-6,10,CREAM,19,HORIZONTAL_ALIGNMENT_RIGHT)
@@ -306,11 +346,35 @@ func compare(index: int) -> void:
 			for i in 3:
 				var n: int = [2,3,5][i]
 				lines.append(["%d    %s"%[n,Forge.SET_TEXT[group][i]],JADE if count>=n else DIM])
-	var x := 14 if index<bag.BAG else 235
+		if index==slot and hero.looks[item.slot]:
+			lines.append(["Облик • "+DB.ITEMS[hero.looks[item.slot]].title,JADE])
+	if not lines:
+		lines.append(["Без изменения свойств",DIM])
+	var x := 250
 	var title := "Эффекты" if index==slot else "Сравнение с надетым"
-	var h := 42+lines.size()*14
-	var y := 179-h/2
+	var spacing := 14
+	var padding := 42
+	var y := 0
+	if index<bag.BAG:
+		# Prefer the free side of the bag. Keep the model and the hovered cell visible.
+		var cell_rect := rects[index]
+		var above := int(cell_rect.position.y)-3
+		var below := int(cell_rect.end.y)+3
+		var space := maxi(above-45,336-below)
+		if padding+spacing*lines.size()>space:
+			padding = 32
+			spacing = clampi((space-padding)/lines.size(),11,13)
+		var height := padding+lines.size()*spacing
+		if below+height<=336:
+			y = below
+		elif above-height>=11:
+			y = above-height
+		else:
+			x = 14
+	var h := padding+lines.size()*spacing
+	if not y:
+		y = 179-h/2
 	frame(Rect2(x,y,210,h),GOLD)
-	middle(title,x+105,y+22,12,GOLD,198)
+	middle(title,x+105,y+padding/2+1,12,GOLD,198)
 	for i in lines.size():
-		label(lines[i][0],x+13,y+41+i*14,11,lines[i][1],188)
+		label(lines[i][0],x+13,y+padding-1+i*spacing,10 if spacing==11 else 11,lines[i][1],188)

@@ -17,7 +17,6 @@ const ICONS := [
 var target := Vector3.ONE
 var shown := Vector3.ONE
 var values := Vector3i.ZERO
-const PORTRAIT := preload("res://art/warden.png")
 const WEAPONS := preload("res://art/arms.png")
 var hero: Node
 var last_display := []
@@ -26,6 +25,7 @@ var paused := false
 func bind(vitals: Node) -> void:
 	hero = vitals.get_parent()
 	hero.progress_changed.connect(queue_redraw)
+	hero.outfit_changed.connect(queue_redraw)
 	vitals.changed.connect(_sync.bind(vitals))
 	_sync(vitals)
 
@@ -66,7 +66,8 @@ func _portrait() -> void:
 	for s in [26,24,23,21,20]:
 		_badge(center,s,s,{26:BASE,24:RIM,23:BASE,21:LIGHT,20:Color("292337")}[s])
 	draw_circle(center,18,Color("48303f"))
-	draw_texture_rect_region(PORTRAIT,Rect2(16,14,36,40),Rect2(151,13,18,20))
+	var portrait: Texture2D = hero.view.outfit_texture(hero.view.appearance,0,2)
+	draw_texture_rect_region(portrait,Rect2(13,11,42,42),Rect2(20,9,24,24))
 	for side in [-1,1]:
 		_badge(center+Vector2(23*side,0),3,5,RIM)
 		draw_rect(Rect2(center+Vector2(23*side-1,-2),Vector2(2,4)),LIGHT)
