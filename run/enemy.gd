@@ -7,7 +7,11 @@ const SHEET := preload("res://art/horde.png")
 const GROVE := preload("res://art/grove.png")
 enum Kind { BONE, HOUND, WARDEN, ARCHER, HEXER, KING }
 enum State { RISE, SEEK, WIND, ATTACK, REST, STUN, SHIFT, FALL, OUT }
-enum Move { CUT, CHARGE, SMASH, SHOT, HEX, RING, SALVO, GRAVES, CALL, ROOTS, THORNS, BLOOM }
+enum Move { CUT, CHARGE, SMASH, SHOT, HEX, RING, SALVO, GRAVES, CALL, ROOTS, THORNS, BLOOM, SIGIL, FAN }
+const Broods = preload("res://run/broods.gd")
+var crest := -1
+var epithet := ""
+var pigment := Color.WHITE
 const WOODLAND := [
 	[Move.ROOTS,Move.THORNS,Move.BLOOM,Move.CALL],
 	[Move.BLOOM,Move.CALL,Move.ROOTS,Move.THORNS],
@@ -18,7 +22,7 @@ const HEALTH := [34,26,88,36,43,850]
 const ARMOR := [1,0,6,1,1,5]
 const SPEED := [43,74,30,46,38,38]
 const REACH := [31,115,55,223,208,210]
-const DELAY := [0.42,0.54,0.89,0.74,0.75,0.85,0.79,0.72,0.95,0.84,0.9,1.0]
+const DELAY := [0.42,0.54,0.89,0.74,0.75,0.85,0.79,0.72,0.95,0.84,0.9,1.0,0.53,0.77]
 const COOLDOWN := [0.86,1.46,1.52,1.87,2.1,1.05]
 const HEIGHT := [38,30,50,40,44,86]
 const CRIMSON := Color("ff534a")
@@ -82,7 +86,7 @@ func setup(owner_run: Node, slot: int) -> void:
 	add_child(sprite)
 	hide()
 
-func activate(which: int, point: Vector2, empowered: bool, minion: bool) -> void:
+func activate(which: int, point: Vector2, empowered: bool, minion: bool, variant := -1) -> void:
 	accumulated = 0.0
 	overlay_state = -1
 	kind = which
@@ -93,6 +97,9 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool) -> void
 	set_meta("incarnation",generation)
 	elite = empowered
 	summoned = minion
+	crest = variant if not minion and kind!=Kind.KING else -1
+	epithet = Broods.title(forest,kind,crest,elite) if crest>=0 else ""
+	pigment = Color.WHITE.lerp(Color(Broods.TINT[int(forest)][crest]),0.42) if crest>=0 else Color.WHITE
 	radius = [9,10,13,9,10,24][kind]
 	if elite:
 		radius += 2
@@ -106,6 +113,11 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool) -> void
 	var health: int = GROVE_HP[kind] if forest else HEALTH[kind]
 	var mini_boss := forest and kind==Kind.WARDEN and elite
 	vitals.max_health = roundf(health*director.health_scale*(2.5 if mini_boss else (1.85 if elite else 1.0)))
+	if crest>=0:
+		vitals.max_health = roundf(vitals.max_health*Broods.LIFE[crest])
+		if elite:
+			vitals.max_health = maxf(vitals.max_health,roundf(128*director.health_scale))
+			box.conditions.boss = true
 	vitals.health = vitals.max_health
 	vitals.invulnerable = 0
 	turn = 1 if index%2==0 else -1
@@ -194,7 +206,13 @@ func tick(dt: float, visible_area: Rect2) -> void:
 	var delta: Vector2 = field.hero.position-position
 	var dist := delta.length()
 	var face := delta.normalized() if dist>0.1 else Vector2.RIGHT
-	if kind==Kind.KING and state!=State.SHIFT and phase<2 and vitals.health/vitals.max_health<=[0.66,0.33][phase]:
+	if elite and crest>=0 and phase==0 and vitals.health<=vitals.max_health*0.5:
+		phase = 1
+		pattern = 0
+		cooldown = 0
+		_enter(State.SHIFT,0.48)
+		field.effects.wave(position,40,GOLD)
+	elif kind==Kind.KING and state!=State.SHIFT and phase<2 and vitals.health/vitals.max_health<=[0.66,0.33][phase]:
 		phase += 1
 		pattern = 0
 		_enter(State.SHIFT,1.1)
@@ -203,7 +221,8 @@ func tick(dt: float, visible_area: Rect2) -> void:
 	var velocity_now := Vector2.ZERO
 	match state:
 		State.SEEK:
-			if cooldown<=0 and (dist<=REACH[kind] or kind==Kind.KING):
+			var reach: float = REACH[kind] if _next_move()==kind else 215
+			if cooldown<=0 and (dist<=reach or kind==Kind.KING):
 				_prepare(face)
 			else:
 				if (director.frame+index)%3==0 or age<0.03:
@@ -260,13 +279,30 @@ func _pursue(face: Vector2, distance: float) -> Vector2:
 	if forest and kind==Kind.ARCHER:
 		strafe = 1.1*turn
 		speed *= 1.3
+	if crest>=0:
+		var course := Broods.course(crest,elapsed,distance)
+		advance *= course.x
+		strafe += course.y*turn
+		speed *= Broods.PACE[crest]
 	return (face*advance+face.orthogonal()*strafe).limit_length()*speed
+
+func _next_move() -> int:
+	if crest<0:
+		return kind
+	if elite:
+		match pattern%3:
+			0: return Move.FAN if phase else Move.SIGIL
+			1: return Move.SIGIL if phase else kind
+			2: return kind if phase else Move.FAN
+	return Move.SIGIL if pattern%3==1 else kind
 
 func _prepare(face: Vector2) -> void:
 	aim = face
 	mark = field.hero.position
 	sprite.flip_h = face.x<0
-	move = kind
+	move = _next_move()
+	if crest>=0:
+		pattern += 1
 	if kind==Kind.KING:
 		var cycle: Array = WOODLAND[phase] if forest else PATTERNS[phase]
 		move = cycle[pattern%cycle.size()]
@@ -283,6 +319,13 @@ func _execute() -> void:
 	cooldown = COOLDOWN[kind]*(0.85 if elite else 1.0)*(1.0-0.12*phase)
 	var delta: Vector2 = field.hero.position-position
 	match move:
+		Move.SIGIL:
+			Broods.cast(self)
+			field.sound.play(&"staff",0.9)
+		Move.FAN:
+			for i in range(-1-phase,2+phase):
+				_shoot(aim.rotated(i*_spread()),8,155+crest*8)
+			field.sound.play(&"bow",0.69)
 		Move.CUT:
 			if delta.length()<=40 and aim.dot(delta.normalized())>0.12:
 				_harm(10,84,aim)
@@ -351,6 +394,9 @@ func _execute() -> void:
 	if elite and not forest:
 		director.rune(self,position,57,0.82,14)
 
+func _spread() -> float:
+	return (0.32 if forest else 0.18)+crest*0.045
+
 func _roots(count: int) -> void:
 	for n in count:
 		var at := position+aim*(30+n*44)
@@ -364,7 +410,9 @@ func _harm(damage: int, push: float, direction: Vector2) -> void:
 
 func _shoot(d: Vector2, damage: int, speed: float) -> void:
 	var hit := Strike.new(self,d,damage*(1.35 if elite else 1.0),85)
-	if forest:
+	if move==Move.FAN:
+		hit.status = Broods.STATUS[int(forest)][crest]
+	elif forest:
 		hit.status = &"bleed" if kind==Kind.KING else &"poison"
 	field.shoot(position,hit,field.PLAYER,speed,510,3 if kind==Kind.ARCHER else 0)
 
@@ -395,7 +443,7 @@ func _render() -> void:
 	sprite.frame = kind*48+row*8+frame_id
 	if flash>0 and not field.effects.reduced:
 		tint = Color(2.4,1.75,1.4,tint.a)
-	sprite.modulate = tint
+	sprite.modulate = tint*pigment
 	var marked: bool = not box.conditions.effects.is_empty()
 	var animated := marked or state in [State.RISE,State.SHIFT,State.STUN,State.WIND]
 	if state!=overlay_state or vitals.health!=overlay_hp or marked!=overlay_effects or (animated and (director.frame+index)%2==0):
@@ -420,6 +468,8 @@ func _draw() -> void:
 	if forest:
 		y = -[43,36,52,48,46,85][kind]-(18 if elite and kind==Kind.WARDEN else (6 if elite else 0))
 	box.conditions.paint(self,int(y)-17)
+	if crest>=0:
+		Broods.insignia(self,y)
 	if kind!=Kind.KING and (elite or vitals.health<vitals.max_health):
 		draw_rect(Rect2(-14,y-3,28,5),Color("120e20"))
 		draw_rect(Rect2(-13,y-2,round(26*vitals.health/vitals.max_health),3),GOLD if elite else CRIMSON)
@@ -434,6 +484,11 @@ func _draw() -> void:
 	var c := Color(CRIMSON,0.52+0.48*t)
 	var origin := Vector2(0,-16)
 	match move:
+		Move.SIGIL:
+			draw_arc(mark-position,22,0,TAU,24,c,2)
+		Move.FAN:
+			for i in range(-1-phase,2+phase):
+				draw_line(origin,origin+aim.rotated(i*_spread())*510,Color(c,0.55))
 		Move.CUT:
 			draw_arc(Vector2.ZERO,39,aim.angle()-1.45,aim.angle()+1.45,20,c,2)
 		Move.CHARGE:

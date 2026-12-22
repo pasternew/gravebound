@@ -7,6 +7,7 @@ var run: Node
 var bag
 var rng := RandomNumberGenerator.new()
 var tiers := [[],[],[],[],[],[]]
+var woodland := [[],[],[],[],[],[]]
 var ground: Array[Dictionary] = []
 var chest := Vector2.ZERO
 var opened := false
@@ -22,6 +23,8 @@ func _ready() -> void:
 	for gear in DB.ITEMS.values():
 		if gear.slot>=0 and DB.region(gear.id)!=1:
 			tiers[gear.rarity].append(gear.id)
+		elif gear.slot>=0 and gear.id!="hartmask":
+			woodland[gear.rarity].append(gear.id)
 
 func reset() -> void:
 	ground.clear()
@@ -52,7 +55,7 @@ func equipment(floor_rank := 0, rolls := 1) -> String:
 	if rng.randi_range(0,99)<extra:
 		rank = mini(rank+1,5)
 	rare = rare or rank>=3
-	var group: Array = tiers[rank]
+	var group: Array = woodland[rank] if run.forest else tiers[rank]
 	return group[rng.randi_range(0,group.size()-1)]
 
 func place_chest() -> void:
@@ -68,20 +71,25 @@ func scatter(id: String, point: Vector2, amount := 1) -> void:
 
 func drop(actor: Node) -> void:
 	var point: Vector2 = actor.position
+	if actor.elite or actor.kind==run.K.KING or rng.randf()<0.035:
+		var deep: bool = actor.kind==run.K.KING or (run.wave>=2 and rng.randf()<0.45)
+		scatter(DB.Stock.material(0 if run.forest else 1,rng.randi_range(0,10)+(11 if deep else 0)),point)
 	if run.forest:
 		if actor.kind==run.K.KING:
 			trophy = DB.FOREST.back()
 			scatter(trophy,point)
-			scatter("gold",point,80)
+			scatter("gold",point,50)
 			scatter("shard",point,3)
 			return
-		scatter("leather" if actor.kind in [run.K.HOUND,run.K.ARCHER] else "wood",point,2 if actor.elite else 1)
-		scatter("gold",point,rng.randi_range(1,2+run.wave))
+		if actor.elite or rng.randf()<0.58:
+			scatter("leather" if actor.kind in [run.K.HOUND,run.K.ARCHER] else "wood",point,2 if actor.elite else 1)
+		if rng.randf()<0.68:
+			scatter("gold",point,rng.randi_range(1,1+run.wave))
 		if actor.elite:
-			scatter(DB.FOREST[rng.randi_range(0,mini(2,run.wave-1))],point)
-		elif rng.randf()<0.16+run.field.hero.bonus("luck")*0.004:
+			scatter(equipment(1,2),point)
+		elif rng.randf()<minf(0.35,0.10+run.field.hero.bonus("luck")*0.002):
 			if rng.randf()<0.6:
-				scatter(DB.FOREST_WEAR[rng.randi_range(0,DB.FOREST_WEAR.size()-1)],point)
+				scatter(equipment(),point)
 			else:
 				scatter(["heal","blue","green"][rng.randi_range(0,2)],point)
 		return
@@ -89,23 +97,23 @@ func drop(actor: Node) -> void:
 		trophy = equipment(3 if dry>=2 and not rare else 2,4)
 		scatter(trophy,point)
 		scatter("gold",point,65)
-		scatter("shard",point,4)
-		scatter("relic",point,2)
+		scatter("shard",point,3)
+		scatter("relic",point)
 		return
-	var chance: float = minf(0.55,(0.12+run.field.hero.bonus("luck")*0.006)*run.difficulty)
+	var chance: float = minf(0.35,(0.075+run.field.hero.bonus("luck")*0.003)*run.difficulty)
 	if actor.elite or rng.randf()<chance:
 		scatter(equipment(1,2) if actor.elite else equipment(),point)
 	if actor.elite:
-		scatter("shard",point,2)
-		scatter("soul",point,3)
-	elif rng.randf()<0.28:
+		scatter("shard",point)
+		scatter("soul",point,2)
+	elif rng.randf()<0.21:
 		scatter("bone",point)
 	elif rng.randf()<0.22:
 		scatter(["heal","blue","green"][rng.randi_range(0,2)],point)
-	if rng.randf()<0.5:
-		scatter("gold",point,rng.randi_range(1,5))
-	if actor.kind==run.K.WARDEN or rng.randf()<0.12:
-		scatter("ore",point,2)
+	if rng.randf()<0.37:
+		scatter("gold",point,rng.randi_range(1,4))
+	if actor.kind==run.K.WARDEN or rng.randf()<0.09:
+		scatter("ore",point)
 
 func open() -> void:
 	if not chest or opened or not near:

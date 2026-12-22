@@ -74,6 +74,7 @@ static func valid(state: Dictionary, weapon: bool, rarity: int) -> bool:
 	return limits.has(state.affix) and state.roll>=1 and state.roll<=limits[state.affix]
 
 static func group_for(id: String) -> String:
+	id = DB.Regalia.base(id)
 	for set_id in SETS:
 		if id in SETS[set_id]:
 			return set_id
@@ -130,7 +131,7 @@ static func bonuses(gear, state: Dictionary, weapon: bool) -> Dictionary:
 		if state.enchant>=0:
 			merge(result,WEAVE[state.enchant])
 		if state.plus==10 and gear!=null:
-			merge(result,AWAKEN[gear.id])
+			merge(result,AWAKEN[DB.Regalia.base(gear.id)])
 	return result
 
 static func imbue(weapon: Resource, gear, state: Dictionary) -> Resource:
@@ -139,6 +140,8 @@ static func imbue(weapon: Resource, gear, state: Dictionary) -> Resource:
 		weapon.id = gear.id
 		weapon.title = gear.title
 		weapon.rarity = gear.rarity
+		if gear.icon>=2000:
+			weapon.element = DB.Stock.HOUSES[(gear.icon-2000)/30][1]
 	weapon.rank = state.plus
 	weapon.rarity += state.rise
 	weapon.damage = (weapon.damage+v.get("force",0))*(1.0+growth(weapon.rank)*0.01)
@@ -186,7 +189,7 @@ static func reason(state: Dictionary, op: int, choice: int, weapon: bool, rarity
 
 static func price(state: Dictionary, op: int, weapon: bool, rarity: int) -> Dictionary:
 	var base: int = [12,26,10,45,38,120][op]
-	var result := {"gold":base+state.plus*(5 if weapon else 4)+state.crafts*2+rarity*4}
+	var result := {"gold":base+state.plus*(7 if weapon else 6)+state.crafts*3+rarity*6}
 	var step: int = state.plus/5
 	match op:
 		0:

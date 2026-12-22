@@ -21,7 +21,9 @@ const LABELS := {
 }
 const FOREST := ["ashblade","briarbow","oakstaff","hartmask"]
 const FOREST_WEAR := ["mitts","cloak","gloves","quiver","vest"]
-const ITEMS := {
+const Stock = preload("res://items/region_stock.gd")
+const Regalia = preload("res://items/regalia.gd")
+const BASE := {
 	"hood":preload("res://items/data/hood.tres"),
 	"linen":preload("res://items/data/linen.tres"),
 	"cloak":preload("res://items/data/cloak.tres"),
@@ -75,8 +77,17 @@ const ITEMS := {
 	"hartmask":preload("res://items/data/hartmask.tres"),
 }
 const ATLAS := preload("res://art/relics.png")
+static var ITEMS := BASE.duplicate()
+
+static func _static_init() -> void:
+	Stock.populate(ITEMS)
+	Regalia.populate(ITEMS)
 
 static func region(id: String) -> int:
+	if id.begins_with("f_"):
+		return 1
+	if id.begins_with("g_"):
+		return 2
 	if id in ["hood","linen","pants","pack","shoes","blade"]:
 		return 0
 	if id in FOREST or id in FOREST_WEAR or id in ["wood","leather"]:
@@ -86,5 +97,11 @@ static func region(id: String) -> int:
 	return 0
 
 static func icon(canvas: CanvasItem, index: int, center: Vector2, width := 32, tint := Color.WHITE) -> void:
+	if index>=2000:
+		Stock.icon(canvas,index,center,width,tint)
+		return
+	if index>=1000:
+		Regalia.icon(canvas,index,center,width,tint)
+		return
 	var size := Vector2.ONE*width
 	canvas.draw_texture_rect_region(ATLAS,Rect2((center-size/2).round(),size),Rect2(index%8*32,index/8*32,32,32),tint)

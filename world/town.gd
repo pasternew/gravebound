@@ -68,6 +68,9 @@ func restore(data: Dictionary) -> bool:
 	return true
 
 func _price(id: String) -> int:
+	if DB.ITEMS[id].icon>=3000:
+		var recipe := DB.Stock.refine(DB.ITEMS[id].icon)
+		return PRICES[recipe[0]]*recipe[1]
 	return PRICES.get(id,VALUE[DB.ITEMS[id].rarity])
 
 func _space(id: String, qty: int) -> bool:
@@ -89,6 +92,9 @@ func _description(id: String, state: Dictionary) -> String:
 	if id in ["wood","leather"]:
 		return "Добыча из Забытого леса. Оружейник использует её для создания лесного оружия."
 	if item.slot==-2:
+		if item.icon>=3000:
+			var recipe := DB.Stock.refine(item.icon)
+			return "Обработайте в рюкзаке в убежище. Получите %s ×%d."%[DB.ITEMS[recipe[0]].title,recipe[1]]
 		return "Материал для кузницы, мастерских и развития поселения."
 	return desc if desc.length()<=100 else desc.left(97)+"…"
 

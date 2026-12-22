@@ -111,6 +111,9 @@ func check_catalog() -> void:
 		var item = DB.ITEMS[key]
 		expect(item.id==key and not icons.has(item.icon),"identity "+key)
 		icons[item.icon] = true
+		if item.icon>=1000:
+			expect(DB.region(key) in [1,2],"regional asset "+key)
+			continue
 		var rect := Rect2i(item.icon%8*32,item.icon/8*32,32,32)
 		expect(Rect2i(Vector2i.ZERO,atlas.get_size()).encloses(rect),"atlas tile "+key)
 		if item.slot>=0 and item.slot<10:
@@ -257,7 +260,7 @@ func test_loot() -> void:
 	loot.ground.clear()
 	var king = director.spawn(director.K.KING,hero.position+Vector2(151,0))
 	loot.drop(king)
-	expect(DB.ITEMS[loot.ground[0].id].rarity>=3,"pity")
+	expect(DB.ITEMS[loot.trophy].rarity>=3 and loot.ground.any(func(drop): return drop.id==loot.trophy),"pity")
 	var before: int = bag.gold
 	loot.victory()
 	expect(bag.gold==before+65 and loot.ground.is_empty() and loot.dry==0,"victory collection")

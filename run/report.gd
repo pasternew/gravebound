@@ -60,7 +60,8 @@ func _draw() -> void:
 			if run.wave==3 and run.spawned==run.planned:
 				for enemy in run.field.units:
 					if enemy.elite and enemy.vitals.health>0:
-						label("Страж корней   ·   %d / %d"%[ceili(enemy.vitals.health),enemy.vitals.max_health],39,11,GOLD)
+						var guardian: String = enemy.epithet if enemy.epithet else "Страж корней"
+						label("%s   ·   %d / %d"%[guardian,ceili(enemy.vitals.health),enemy.vitals.max_health],39,11,GOLD)
 						break
 	elif state==run.Stage.BREAK:
 		var next := "Король костей" if run.wave==4 else "Волна %d / 4"%(run.wave+1)

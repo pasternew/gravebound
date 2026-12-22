@@ -45,6 +45,7 @@ var lich_kills := 0
 var cells := {}
 var dense_frame := -10
 var rng := RandomNumberGenerator.new()
+var brood_rng := RandomNumberGenerator.new()
 var original_zoom := Vector2.ONE
 var pending_win := false
 var credited := {}
@@ -76,6 +77,7 @@ func setup(court: Node, overlay: Node) -> void:
 
 func begin(in_forest := false) -> void:
 	forest = in_forest
+	brood_rng.seed = rng.state
 	credited.clear()
 	world.contracts.wounded = false
 	_clear_draft()
@@ -274,7 +276,11 @@ func _deal() -> void:
 		elite = (wave>=2 or trail.thicket) and spawned==planned-1
 	var point := _spawn_point()
 	var kind: int = deck[spawned%deck.size()]
-	if not spawn(kind,point,elite,false):
+	# Preserve the guardian at the end of the underground route.
+	if elite and not (forest and wave==3):
+		kind = brood_rng.randi_range(0,4)
+	var crest := brood_rng.randi_range(0,4 if elite else 9)
+	if not spawn(kind,point,elite,false,crest):
 		return
 	spawned += 1
 	var pace := 1.0+minf(elapsed*0.004,0.42)+minf(field.hero.level*0.025,0.23)
@@ -305,10 +311,10 @@ func _spawn_point() -> Vector2:
 		best = inner.position if field.hero.position.x>START.x else inner.end
 	return best
 
-func spawn(kind: int, point: Vector2, elite := false, minion := false) -> CharacterBody2D:
+func spawn(kind: int, point: Vector2, elite := false, minion := false, crest := -1) -> CharacterBody2D:
 	for actor in pool:
 		if actor.state==Enemy.State.OUT:
-			actor.activate(kind,point,elite,minion)
+			actor.activate(kind,point,elite,minion,crest)
 			births += 1
 			return actor
 	return null
@@ -394,7 +400,7 @@ func defeated(actor: CharacterBody2D) -> void:
 			if raised>0:
 				field.hero.spells.summon(actor.position,raised)
 		field.hero.vitals.heal(field.hero.bonus("drain"))
-		field.hero.gain_xp(100 if actor.kind==K.KING else (28 if actor.elite else 9))
+		field.hero.gain_xp(90 if actor.kind==K.KING else (22 if actor.elite else 7))
 		if actor.kind==K.BONE and not forest:
 			field.hero.career.contract(0)
 		if actor.elite:

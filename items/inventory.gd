@@ -226,7 +226,7 @@ func move(src: int, dest: int) -> bool:
 			if maxi(src,dest)>=BAG+10:
 				var equipped = DB.ITEMS.get(cells[maxi(src,dest)])
 				if equipped:
-					kinds[equipped.style] = Forge.KINDS[equipped.style]
+					kinds[equipped.style] = kind_at(maxi(src,dest))
 					if equipped.style>0:
 						hero.combat.secondary = equipped.style
 			_rebuild(kinds if maxi(src,dest)>=BAG+10 else [])
@@ -261,6 +261,14 @@ func activate(index: int) -> bool:
 		return move(index,BAG+item.slot)
 	if item.slot==-1:
 		return use(item.id)
+	if item.icon>=3000 and hero.combat.field.safe:
+		var recipe := DB.Stock.refine(item.icon)
+		if counts[item.id]>1 and not counts.has(recipe[0]) and empty()<0:
+			return false
+		_remove(item.id,1)
+		add(recipe[0],recipe[1])
+		notice.emit("+%d  %s"%[recipe[1],DB.ITEMS[recipe[0]].title],item.rarity)
+		return true
 	return false
 
 func salvage(index: int) -> bool:
@@ -305,7 +313,7 @@ func equipped_kinds() -> Array:
 
 func slot_for(kind: int) -> int:
 	for i in [BAG+10,BAG+11]:
-		if cells[i] and Forge.KINDS[DB.ITEMS[cells[i]].style]==kind:
+		if cells[i] and kind_at(i)==kind:
 			return i
 	return END+kind
 
@@ -319,7 +327,8 @@ func kind_at(index: int) -> int:
 		return index-END
 	if not is_gear(index) or DB.ITEMS[cells[index]].style<0:
 		return -1
-	return Forge.KINDS[DB.ITEMS[cells[index]].style]
+	var item: Resource = DB.ITEMS[cells[index]]
+	return (item.icon-2000)%30 if item.icon>=2000 else Forge.KINDS[item.style]
 
 func rarity_at(index: int) -> int:
 	if index>=END:

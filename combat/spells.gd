@@ -99,6 +99,7 @@ func cast(id: int) -> bool:
 		point = hero.position
 	hero.combat.direction = direction
 	cast_pose = CAST_TIME
+	field.effects.sigil(id,hero.position-Vector2(0,16),direction,Color(Box.TINT[ELEMENTS[id/6]]),false,RELEASE)
 	schedule(id,RELEASE,point,direction,"cast")
 	if hero.draft.evolved(ELEMENTS[id/6]):
 		schedule(id,RELEASE+0.38,point,direction,"echo")
@@ -142,6 +143,8 @@ func deliver(t: Dictionary) -> void:
 	if t.mode=="follow":
 		burst(id,start,d,amount)
 		return
+	var origin := pos if row[1] in ["turret","trap","zone","rain","mark"] else start
+	field.effects.sigil(id,origin-Vector2(0,16),d,Color(Box.TINT[ELEMENTS[id/6]]),true,0.32)
 	match row[1]:
 		"shot","fan","lance","ring":
 			var count := amount if row[1] in ["fan","ring"] else 1

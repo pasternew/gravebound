@@ -164,7 +164,7 @@ func effect_text(values: Dictionary) -> String:
 
 func awakening() -> String:
 	var item: String = bag.cells[slot]
-	return "+10   •   "+effect_text(Forge.AWAKEN.get(item,{}))
+	return "+10   •   "+effect_text(Forge.AWAKEN.get(DB.Regalia.base(item),{}))
 
 func preview_gain(state: Dictionary, weapon: bool) -> String:
 	var next := state.duplicate()

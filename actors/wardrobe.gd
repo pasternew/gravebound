@@ -1,5 +1,8 @@
 extends Resource
 
+const Regalia = preload("res://items/regalia.gd")
+var stitched := {}
+
 # Each instruction holds a slot, its length and [sprite, position] pairs.
 # Pair zero is the unequipped variant. Slots are ordered by depth per pose.
 const PIECES := [
@@ -20,7 +23,9 @@ var atlas: Image
 func variants(ids: Array) -> PackedInt32Array:
 	var result := PackedInt32Array()
 	for slot in PIECES.size():
-		result.append(PIECES[slot].find(ids[slot])+1)
+		var id: String = ids[slot]
+		var cut: int = PIECES[slot].find(Regalia.base(id))+1
+		result.append(cut+16*Regalia.pattern_code(id) if cut else 0)
 	return result
 
 func compose(kit: PackedInt32Array, row: int, d: int, armed := false) -> Image:
@@ -42,13 +47,22 @@ func compose(kit: PackedInt32Array, row: int, d: int, armed := false) -> Image:
 	while i<parts.size():
 		var slot := parts[i]
 		var variant := kit[slot] if slot>=0 else 0
-		var place := i+2+2*variant
-		_add(img,parts[place],parts[place+1],offset)
+		var place := i+2+2*(variant%16)
+		_add(img,parts[place],parts[place+1],offset,variant/16)
 		i += parts[i+1]
 	if armed and not behind:
 		_add(img,weapons[row*8+d].x,weapons[row*8+d].y,Vector2i.ZERO)
 	return img
 
-func _add(img: Image, sprite: int, pos: int, shift: Vector2i) -> void:
+func _add(img: Image, sprite: int, pos: int, shift: Vector2i, code := 0) -> void:
 	if sprite>=0:
-		img.blend_rect(atlas,regions[sprite],Vector2i(pos%128,pos/128)+shift)
+		var origin := Vector2i(pos%128,pos/128)+shift
+		if not code:
+			img.blend_rect(atlas,regions[sprite],origin)
+			return
+		var key := sprite*16+code
+		if not stitched.has(key):
+			if stitched.size()>=2048:
+				stitched.erase(stitched.keys()[0])
+			stitched[key] = Regalia.embroider(atlas.get_region(regions[sprite]),code-1)
+		img.blend_rect(stitched[key],Rect2i(Vector2i.ZERO,regions[sprite].size),origin)

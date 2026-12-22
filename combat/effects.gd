@@ -4,11 +4,22 @@ var items: Array[Dictionary] = []
 var reduced := false
 const PARTICLE_BUDGET := 200
 const DETAILED_WAVES := 5
+const Sigils = preload("res://combat/sigils.gd")
+var seals := 0
 var particles := 0
 
 func clear() -> void:
 	items.clear()
+	seals = 0
 	particles = 0
+	queue_redraw()
+
+func sigil(id: int, at: Vector2, d: Vector2, color: Color, release: bool, life: float) -> void:
+	if reduced or seals>=4:
+		return
+	seals += 1
+	items.append({"p":at,"v":Vector2.ZERO,"color":color,"age":0.0,"life":life,"type":4,
+		"id":id,"aim":d.angle(),"release":release})
 	queue_redraw()
 
 func bolt(a: Vector2,b: Vector2,tint: Color) -> void:
@@ -53,6 +64,8 @@ func advance(dt: float) -> void:
 		if effect.age>=effect.life:
 			if effect.type==0:
 				particles -= 1
+			elif effect.type==4:
+				seals -= 1
 			items.remove_at(i)
 	queue_redraw()
 
@@ -63,6 +76,13 @@ func _draw() -> void:
 		var color := Color(item.color,minf(1,2.1*(1-t)))
 		var p: Vector2 = item.p.round()
 		match item.type:
+			4:
+				if not reduced:
+					var lines := Sigils.geometry(item.id,item.release,t,item.aim)
+					draw_set_transform(p)
+					draw_multiline(lines,Color(color,color.a*0.26),3)
+					draw_multiline(lines,color.lightened(0.25),1)
+					draw_set_transform(Vector2.ZERO)
 			3:
 				if not reduced:
 					draw_polyline(item.path,Color(color,color.a*0.38),5)

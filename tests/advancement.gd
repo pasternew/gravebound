@@ -88,6 +88,7 @@ func levels() -> void:
 
 func check_orbs() -> void:
 	var before: Dictionary = career.snapshot()
+	var earned: int = hero.xp+5*7
 	var run_model: Node = world.run
 	expect(skills.learn(148) and hero.bonus("experience")==4,"orb XP passive")
 	world.travel(false,true)
@@ -96,13 +97,13 @@ func check_orbs() -> void:
 		foe.tick(1.0,run_model.bounds)
 		expect(foe.box.receive(Strike.new(hero,Vector2.RIGHT,200,0)),"kill %d"%i)
 		expect(not foe.box.receive(Strike.new(hero,Vector2.RIGHT,200,0)),"no reward for dead enemy")
-	expect(hero.xp==90 and career.jobs[0]==5 and run_model.orbs.size()==5 and cards.xp==0,"summons and corpses give no rewards")
+	expect(hero.xp==earned and career.jobs[0]==5 and run_model.orbs.size()==5 and cards.xp==0,"summons and corpses give no rewards")
 	run_model._gather(1.0)
 	run_model._gather(1.0)
 	expect(cards.level==2 and cards.xp==9 and cards.pending==1 and run_model.orbs.is_empty(),"fractional bonus carried over five orbs, no recollection")
-	expect(hero.xp==90 and cards.pick(0),"orb XP separate from hero")
+	expect(hero.xp==earned and cards.pick(0),"orb XP separate from hero")
 	run_model.lose()
-	expect(cards.level==1 and cards.xp==0 and cards.ranks.is_empty() and hero.xp==90 and skills.learned.has(148),"defeat clears only temporary build")
+	expect(cards.level==1 and cards.xp==0 and cards.ranks.is_empty() and hero.xp==earned and skills.learned.has(148),"defeat clears only temporary build")
 	world.travel(true)
 	hero.enabled = true
 	expect(career.restore(before),"restore fixture")

@@ -184,7 +184,7 @@ func run() -> void:
 		expect(world.contracts.ready_count()==1,"archer kills credited")
 		var before: int = hero.bag.gold
 		await archers()
-		expect(world.contracts.ready_count()==0 and hero.bag.gold==before+35,"collect reward")
+		expect(world.contracts.ready_count()==0 and hero.bag.gold==before+world.contracts.GOLD[world.contracts.Job.ARCHERS],"collect reward")
 	var bag: Dictionary = hero.bag.snapshot()
 	var jobs: Dictionary = world.contracts.snapshot()
 	var point := hero.position

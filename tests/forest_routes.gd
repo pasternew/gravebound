@@ -53,7 +53,7 @@ func run() -> void:
 		var id: String = loot.ground[i].id
 		if DB.ITEMS[id].slot>=0:
 			gear[id] = true
-	expect(gear.size()==DB.FOREST_WEAR.size() and gear.keys().all(func(id): return id in DB.FOREST_WEAR),"exclusive woodland clothing")
+	expect(gear.size()>=5 and gear.keys().all(func(id): return DB.region(id)==1 and id!="hartmask"),"exclusive woodland gear")
 	loot.ground.resize(original_count)
 	loot.rng.state = old_rng
 	probe.release()

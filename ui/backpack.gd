@@ -370,6 +370,9 @@ func details(at: int) -> void:
 	var rank: int = bag.rarity_at(at)
 	var tint: Color = DB.COLORS[rank]
 	var category: String = DB.SLOTS[item.slot] if item.slot>=0 else ("Зелье" if item.slot==-1 else "Материал")
+	if item.icon>=2000 and item.icon<3000:
+		var element: String = DB.Stock.HOUSES[(item.icon-2000)/30][1]
+		category = Forge.ELEMENT[Forge.STONES.find(element) if bag.upgrades[at].enchant<0 else bag.upgrades[at].enchant]
 	if at==selected and bag.stack_size(at)>1:
 		button("‹",PREVIOUS,PREVIOUS.has_point(cursor))
 		button("›",NEXT,NEXT.has_point(cursor))
@@ -411,6 +414,10 @@ func details(at: int) -> void:
 	else:
 		middle("В запасе   %d"%bag.total(item.id),555,211,12,GOLD,128)
 		middle("Под риском   %d"%bag.unsecured.get(item.id,0),555,230,11,DIM,128)
+		if item.icon>=3000:
+			var recipe := DB.Stock.refine(item.icon)
+			middle("%s ×%d"%[DB.ITEMS[recipe[0]].title,recipe[1]],555,190,10,JADE,126)
+			button("Обработать" if hero.combat.field.safe else "В убежище",USE,USE.has_point(cursor))
 
 func compare(index: int) -> void:
 	var item = DB.ITEMS[bag.cells[index]]
