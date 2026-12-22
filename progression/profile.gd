@@ -69,6 +69,10 @@ func read_slot(path: String) -> Dictionary:
 func restore(state: Dictionary) -> bool:
 	if not state.get("career") is Dictionary or not state.get("bag") is Dictionary or not state.get("dry") is int:
 		return false
+	var settlement = state.get("town",{})
+	var jobs = state.get("contracts",{})
+	if not settlement is Dictionary or not jobs is Dictionary or not world.town.valid(settlement) or not world.contracts.valid(jobs):
+		return false
 	if not hero.bag.valid(state.bag) or not hero.career.restore(state.career):
 		return false
 	if not hero.bag.restore(state.bag):
@@ -82,6 +86,8 @@ func restore(state: Dictionary) -> bool:
 			if looks[slot] is String:
 				hero.looks[slot] = looks[slot]
 	hero.refresh_outfit()
+	world.town.restore(settlement)
+	world.contracts.restore(jobs)
 	world.run.loot.dry = clampi(state.dry,0,2)
 	world.travel(true)
 	return true
@@ -103,7 +109,9 @@ func save() -> bool:
 				bag.cells[bag.cells.find(id)] = ""
 	var state := {"version":VERSION,"serial":sequence+1,"career":hero.career.snapshot(),"bag":bag,"dry":world.run.loot.dry}
 	state.looks = hero.looks.duplicate()
-	if not hero.bag.valid(bag) or not hero.career.valid(state.career):
+	state.town = world.town.snapshot()
+	state.contracts = world.contracts.snapshot()
+	if not hero.bag.valid(bag) or not hero.career.valid(state.career) or not world.town.valid(state.town) or not world.contracts.valid(state.contracts):
 		warning = "Не удалось проверить сохранение"
 		return false
 	var bytes := var_to_bytes(state)

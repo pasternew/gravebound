@@ -62,6 +62,29 @@ func observe() -> void:
 		saved[tag] = true
 		await snap(tag)
 
+func tap_key(key: Key) -> void:
+	keyboard(key,true)
+	await ticks(2)
+	keyboard(key,false)
+	await ticks(2)
+
+func archers() -> void:
+	await press("settlement")
+	await ticks(3)
+	for i in 3:
+		await tap_key(KEY_UP)
+	await tap_key(KEY_ENTER)
+	await ticks(6)
+	await press("interact")
+	await ticks(2)
+	for i in 3:
+		await tap_key(KEY_DOWN)
+	expect(current_scene.town_panel.visible and current_scene.town_panel.selected==3,"board via map and keyboard")
+	await snap("archer_offer" if not world.contracts.ready_count() else "archer_completed")
+	await tap_key(KEY_ENTER)
+	await press("pause")
+	await ticks(5)
+
 func run() -> void:
 	change_scene_to_file("res://game/main.tscn")
 	await scene_changed
@@ -80,6 +103,18 @@ func run() -> void:
 	current_scene.play()
 	await ticks(92)
 	wear_starter()
+	var contract := "--contract" in OS.get_cmdline_user_args()
+	if contract:
+		await archers()
+		expect(world.contracts.progress.get(3)==0,"accepted archer contract")
+		Input.action_press("move_right")
+		await ticks(55)
+		Input.action_release("move_right")
+		await ticks(8)
+		Input.action_press("move_up")
+		await ticks(42)
+		Input.action_release("move_up")
+		await ticks(8)
 	await snap("arrival")
 	Input.action_press("move_up")
 	await ticks(38)
@@ -139,6 +174,11 @@ func run() -> void:
 	expect(world.arena.safe and encounter.stage==encounter.Stage.OFF and hero.enabled and world.arena.units.size()==4,"back at refuge")
 	expect(not encounter.music.playing and encounter.hazards.is_empty(),"clean end")
 	expect(hero.bag.total(trophy)>0 and hero.bag.gold>=65,"items returned")
+	if contract:
+		expect(world.contracts.ready_count()==1,"archer kills credited")
+		var before: int = hero.bag.gold
+		await archers()
+		expect(world.contracts.ready_count()==0 and hero.bag.gold==before+35,"collect reward")
 	world.arena.sound.silence()
 	OS.delay_msec(130)
 	print("Journey: ",checks," checks, ",failures," failures")

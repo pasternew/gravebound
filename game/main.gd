@@ -13,6 +13,7 @@ var profile := preload("res://progression/profile.gd").new()
 var skills := preload("res://ui/skills.gd").new()
 var choices := preload("res://ui/choices.gd").new()
 var growth := preload("res://ui/growth.gd").new()
+var town_panel := preload("res://ui/settlement.gd").new()
 
 func _ready() -> void:
 	world.player.enabled = false
@@ -23,6 +24,12 @@ func _ready() -> void:
 	get_window().min_size = Vector2i(640,360)
 	$Interface.add_child(pockets)
 	$Intro.add_child(pack)
+	$Intro.add_child(town_panel)
+	town_panel.setup(world)
+	town_panel.closed.connect(play)
+	town_panel.route.connect(_route)
+	town_panel.workshop.connect(_workshop)
+	world.visit.connect(_visit)
 	for panel in [skills,choices,growth]:
 		$Intro.add_child(panel)
 		panel.setup(world.player)
@@ -36,10 +43,32 @@ func _ready() -> void:
 	title.setup(self)
 	get_tree().paused = true
 
+func _visit(index: int, read_only := false) -> void:
+	if not started or world.travelling or not world.player.enabled or world.player.state==world.player.M.ROLL:
+		return
+	if not world.arena.safe and not read_only:
+		return
+	get_tree().paused = true
+	hud.paused = true
+	town_panel.open(index,read_only)
+
+func _route(index: int) -> void:
+	play()
+	world.navigate(index)
+
+func _workshop(index: int) -> void:
+	town_panel.hide()
+	pack.open()
+	if index==0:
+		pack.smith.show_item(world.player.bag,world.player.bag.slot_for(world.player.combat.weapon.kind))
+	else:
+		pack.open_fitting()
+
 func play() -> void:
 	started = true
 	crest.hide()
 	pack.hide()
+	town_panel.hide()
 	skills.hide()
 	growth.hide()
 	choices.hide()
@@ -52,6 +81,9 @@ func play() -> void:
 func _input(event: InputEvent) -> void:
 	if title.visible:
 		title.handle(event)
+	elif town_panel.visible:
+		town_panel.handle(event)
+		get_viewport().set_input_as_handled()
 	elif pack.visible:
 		pack.handle(event)
 	elif skills.visible:
@@ -64,7 +96,10 @@ func _input(event: InputEvent) -> void:
 		journal.handle(event)
 	elif started and not get_tree().paused and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var button := pockets.shortcut_at(event.position)
-		if button>=0:
+		if button>=3:
+			_visit(town_panel.MAP if button==3 else town_panel.BOARD,button==4)
+			get_viewport().set_input_as_handled()
+		elif button>=0:
 			get_tree().paused = true
 			hud.paused = true
 			[growth,skills,pack][button].open()
@@ -91,6 +126,8 @@ func _process(_dt: float) -> void:
 	var chat := Input.is_action_just_pressed("chat")
 	var tree_key := Input.is_action_just_pressed("skills")
 	var stats_key := Input.is_action_just_pressed("growth")
+	var map_key := Input.is_action_just_pressed("settlement")
+	var jobs_key := Input.is_action_just_pressed("contracts")
 	if title.visible:
 		if pause:
 			title.back()
@@ -98,6 +135,9 @@ func _process(_dt: float) -> void:
 		if crest.elapsed>=0.66 or chat or pause:
 			crest.hide()
 			title.open()
+	elif town_panel.visible:
+		if pause or map_key or jobs_key:
+			play()
 	elif journal.visible:
 		if pause or (chat and journal.editor.text.strip_edges().is_empty()):
 			play()
@@ -124,6 +164,8 @@ func _process(_dt: float) -> void:
 		hud.paused = true
 		get_tree().paused = true
 		choices.open()
+	elif jobs_key or (map_key and world.arena.safe):
+		_visit(town_panel.BOARD if jobs_key else town_panel.MAP,jobs_key)
 	elif pause or ((inventory or chat or tree_key or stats_key) and world.player.enabled and not world.travelling):
 		hud.paused = true
 		get_tree().paused = true

@@ -94,6 +94,7 @@ func open() -> void:
 	if not chest or opened or not near:
 		return
 	opened = true
+	run.world.contracts.advance(run.world.contracts.Job.SEAL)
 	near = false
 	bag.settle(false)
 	for id in [equipment(1,2),"heal","elixir","gold"]:
@@ -106,6 +107,8 @@ func open() -> void:
 
 func grab(d: Dictionary) -> void:
 	bag.collect(d.id,d.amount)
+	if d.id=="ore":
+		run.world.contracts.advance(run.world.contracts.Job.ORE,d.amount)
 	var item: Resource = DB.ITEMS[d.id]
 	if item.slot>=0 and item.rarity>=2:
 		run.field.effects.wave(run.field.hero.position,30,DB.COLORS[item.rarity])

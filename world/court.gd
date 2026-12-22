@@ -22,6 +22,10 @@ var arena := preload("res://combat/arena.gd").new()
 var gate := preload("res://world/gate.gd").new()
 var arch := preload("res://world/gate.gd").new()
 var run := preload("res://run/director.gd").new()
+var contracts := preload("res://run/contracts.gd").new()
+var town := preload("res://world/town.gd").new()
+var village := preload("res://world/village.gd").new()
+signal visit(index: int)
 var sentries: Array[Node2D] = []
 var travelling := false
 var shrine_at := Vector2.ZERO
@@ -84,6 +88,10 @@ func _ready() -> void:
 	$Actors.add_child(arch)
 	add_child(run)
 	run.setup(self,get_parent().get_node("Interface"))
+	contracts.setup(self)
+	town.setup(self)
+	add_child(village)
+	village.setup(self)
 	_build_necropolis()
 	travel(true)
 
@@ -108,23 +116,46 @@ func _build_necropolis() -> void:
 func _build_haven() -> void:
 	var floor_sprite := Sprite2D.new()
 	floor_sprite.texture = preload("res://art/haven.png")
-	floor_sprite.position = HAVEN
+	floor_sprite.position = HAVEN+Vector2(0,90)
 	floor_sprite.z_index = -3
 	add_child(floor_sprite)
 	for side in [-1,1]:
-		_solid(HAVEN+Vector2(250*side,0),Vector2(18,360))
-		_solid(HAVEN+Vector2(136*side,90),Vector2(76,19))
-		_solid(HAVEN+Vector2(208*side,59),Vector2(18,12))
-		_solid(HAVEN+Vector2(224*side,75),Vector2(30,14))
+		_solid(HAVEN+Vector2(250*side,90),Vector2(18,540))
+		_solid(HAVEN+Vector2(154*side,261),Vector2(76,19))
+		_solid(HAVEN+Vector2(208*side,253),Vector2(18,12))
+		_solid(HAVEN+Vector2(224*side,259),Vector2(30,14))
 		_solid(HAVEN+Vector2(68*side,-68),Vector2(18,11))
-		for offset in [Vector2(136,124),Vector2(68,99),Vector2(208,-27),Vector2(224,-5)]:
+		_solid(HAVEN+Vector2(154*side,116),Vector2(150,48))
+		_solid(HAVEN+Vector2(43*side,212),Vector2(16,12))
+		for offset in [Vector2(136,124),Vector2(68,99),Vector2(208,-221),Vector2(224,-189),Vector2(43,-175)]:
 			_light(HAVEN+Vector2(side*offset.x,-offset.y),Color("ff8638"),1.32,0.52)
 	_solid(HAVEN+Vector2(0,-95),Vector2(640,40))
-	_solid(HAVEN+Vector2(0,136),Vector2(640,34))
+	_solid(HAVEN+Vector2(0,307),Vector2(640,34))
 	_light(HAVEN+Vector2(0,-120),Color("86bdf8"),1.2,0.29)
 	_light(HAVEN+Vector2(-216,-32),Color("ff9f4d"),0.92,0.32)
 
+func destination(index: int) -> Vector2:
+	if index==7:
+		return arch.position
+	if index==8:
+		return gate.position
+	return village.point(index)
+
+func navigate(index: int) -> void:
+	if not arena.safe or travelling or index<0 or index>8:
+		return
+	if index>=7:
+		_transfer(false,index==7)
+		return
+	player.position = destination(index)+Vector2(0,22)
+	player.velocity = Vector2.ZERO
+	player.facing = 6
+	player.roll_buffer = 0
+	camera.track(player,Vector2i(640,540),Vector2i(1024,0))
+	arena.sound.play(&"gate")
+
 func travel(to_haven: bool, expedition := false) -> void:
+	village.nearby = -1
 	run.finish()
 	arena.clear()
 	arena.safe = to_haven
@@ -150,7 +181,7 @@ func travel(to_haven: bool, expedition := false) -> void:
 	gate.nearby = false
 	near_shrine = false
 	if to_haven:
-		camera.track(player,Vector2i(640,360),Vector2i(1024,0))
+		camera.track(player,Vector2i(640,540),Vector2i(1024,0))
 		var stats: Node = player.vitals
 		stats.health = stats.max_health
 		stats.stamina = stats.max_stamina
@@ -255,6 +286,13 @@ func _physics_process(_dt: float) -> void:
 		_transfer(not arena.safe)
 		return
 	if arena.safe:
+		village.nearby = -1
+		for i in 7:
+			if player.position.distance_squared_to(village.point(i))<=42*42:
+				village.nearby = i
+				if Input.is_action_just_pressed("interact") and player.state!=player.M.ROLL:
+					visit.emit(i)
+				break
 		return
 	near_shrine = false
 	for pos in SHRINES:

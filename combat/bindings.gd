@@ -20,6 +20,8 @@ static func install() -> void:
 		"heavy":[KEY_V],
 		"growth":[KEY_P],
 		"skills":[KEY_K],
+		"settlement":[KEY_M],
+		"contracts":[KEY_J],
 		"spell_0":[KEY_Q],
 		"spell_1":[KEY_R],
 		"spell_2":[KEY_F],

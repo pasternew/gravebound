@@ -12,11 +12,14 @@ var progress := -1
 var previewing := false
 var refresh := 0.0
 var hover := -1
-const SHORTCUTS := ["Герой и оружие","Дерево навыков","Рюкзак и кузница"]
+const SHORTCUTS := ["Герой и оружие","Дерево навыков","Рюкзак и кузница","Карта поселения","Журнал заданий"]
 
 func shortcut_at(point: Vector2) -> int:
 	if not world.arena.safe or not world.player.enabled or world.travelling:
 		return -1
+	for i in 2:
+		if Rect2(468-i*42,8,39,39).has_point(point):
+			return 3+i
 	for i in 3:
 		if Rect2(510+i*42,8,39,39).has_point(point):
 			return i
@@ -80,6 +83,18 @@ func _draw() -> void:
 
 func _shortcuts() -> void:
 	var h: Node = world.player
+	for i in 2:
+		var x := 487-i*42
+		frame(Rect2(x-19,8,39,39),GOLD if hover==3+i else TRIM)
+		if i==0:
+			draw_arc(Vector2(x,26),12,0,TAU,32,GOLD)
+			draw_colored_polygon([Vector2(x-6,32),Vector2(x+6,17),Vector2(x+3,28)],JADE)
+			gem(x,26,3,GOLD)
+		else:
+			draw_texture_rect_region(preload("res://art/bazaar.png"),Rect2(x-15,12,30,27),Rect2(593,18,62,54))
+			if world.contracts.ready_count():
+				gem(x+14,13,4,JADE)
+		label("M" if i==0 else "J",x-15,44,9,GOLD)
 	for i in 3:
 		var x := 529+i*42
 		frame(Rect2(x-19,8,39,39),GOLD if i==hover else TRIM,Color("3a2531") if i==hover else BASE)

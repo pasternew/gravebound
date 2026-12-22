@@ -47,6 +47,7 @@ var dense_frame := -10
 var rng := RandomNumberGenerator.new()
 var original_zoom := Vector2.ONE
 var pending_win := false
+var credited := {}
 var music := AudioStreamPlayer.new()
 var loot := preload("res://items/loot.gd").new()
 
@@ -69,6 +70,8 @@ func setup(court: Node, overlay: Node) -> void:
 		pool.append(enemy)
 
 func begin() -> void:
+	credited.clear()
+	world.contracts.wounded = false
 	_clear_draft()
 	loot.begin()
 	stage = Stage.BREAK
@@ -140,6 +143,7 @@ func _physics_process(dt: float) -> void:
 		stage = Stage.FINALE
 		field.hero.spells.clear()
 		loot.victory()
+		world.contracts.victory()
 		delay = 1.45
 		field.clear()
 		hazards.clear()
@@ -347,10 +351,16 @@ func _crowd_spacing() -> void:
 		unit.steer = force.limit_length(75)
 
 func defeated(actor: CharacterBody2D) -> void:
+	if stage not in [Stage.BREAK,Stage.WAVE,Stage.BOSS] or actor.state==Enemy.State.OUT:
+		return
+	if credited.get(actor.index,-1)==actor.generation:
+		return
+	credited[actor.index] = actor.generation
 	kills += 1
 	if actor.elite:
 		elites += 1
 	if not actor.summoned:
+		world.contracts.kill(actor.kind,actor.elite)
 		loot.drop(actor)
 		if actor.kind!=K.KING:
 			orbs.append({"pos":actor.position,"xp":12 if actor.elite else 5,"chase":false})
