@@ -37,7 +37,7 @@ static func plan(actor: Node, action: int) -> Dictionary:
 	var extras := ""
 	var count := 2+p if major else 1
 	if not major:
-		action = [0,1,0,1,0][z]
+		return technique(actor,z,d,side,target)
 	match z:
 		0: # Clapper sweep, twin bell peals, villagers answering the bell.
 			if action==0:
@@ -105,13 +105,72 @@ static func plan(actor: Node, action: int) -> Dictionary:
 				traps.append([target,49,0.78])
 	return {"traps":traps,"rays":rays,"extra":extras,"web":z==1 and action==1}
 
+static func technique(actor: Node,z: int,d: Vector2,side: Vector2,target: Vector2) -> Dictionary:
+	var traps := []
+	var rays := []
+	var extra := ""
+	var origin: Vector2 = actor.position
+	match actor.kind:
+		0: # Sweeps, grave spikes, narrowing ice, embers, blink.
+			match z:
+				0:
+					for i in [-1,0,1]: traps.append([target+side*i*44,24,0.5+i*0.1])
+				1:
+					for i in 4: traps.append([target-d*(2-i)*37,21,0.42+i*0.15])
+				2:
+					for i in [-2,2,-1,1]: traps.append([target+side*i*34,22,1.1-abs(i)*0.25])
+				3:
+					for i in 3: traps.append([target,23+i*13,0.45+i*0.48])
+				4:
+					extra = "warp"
+					traps.append([target,33,0.68])
+		1: # Hunting lanes
+			for i in 3+z:
+				var offset: int = [0,22,-32,41,-48][z]
+				traps.append([origin.lerp(target,float(i+1)/(3+z))+side*offset*(-1 if i%2 else 1),19+z,0.42+i*0.13])
+			if z==1: extra = "warp"
+			if z==4: rays.append(d)
+		2: # Wardens deny the area around themselves.
+			if z==0: extra = "shock"
+			for i in 4+z:
+				var axis := d.rotated(TAU*i/(4+z))
+				traps.append([origin+axis*(52+z*9),26,0.65+0.07*i])
+				if z==3 and i%2==0: rays.append(axis)
+			if z==1: extra = "guard"
+		3:
+			for angle in [[-0.18,0,0.18],[-0.09,0.09],[-0.48,-0.24,0,0.24,0.48],[0],[-0.6,-0.2,0.2,0.6]][z]:
+				rays.append(d.rotated(angle))
+			if z==3:
+				for i in [-1,0,1]: traps.append([target+d*i*55,30,0.7+i*0.16])
+			if z==4: extra = "warp"
+		4:
+			match z:
+				0: extra = "haste"
+				1: extra = "heal"
+				2: extra = "guard"
+				3:
+					for i in 6: rays.append(d.rotated(i*TAU/6))
+				4:
+					for i in 5: traps.append([target+side.rotated(i*TAU/5)*65,26,0.55])
+			traps.append([target,36+z*3,0.85])
+	return {"traps":traps,"rays":rays,"extra":extra,"web":z==1 and actor.kind==4}
+
 static func cast(actor: Node, attack: Dictionary) -> void:
 	var major: bool = actor.kind==actor.Kind.KING
 	for shape in attack.traps:
-		actor.director.rune(actor,shape[0],shape[1],shape[2],(14+actor.phase*2 if major else 9),&"slow" if attack.web else HEX[actor.zone])
+		actor.director.rune(actor,shape[0],shape[1],shape[2],(16+actor.phase*2 if major else 11)+actor.zone*2,&"slow" if attack.web else HEX[actor.zone])
 	for direction in attack.rays:
 		actor._shoot(direction,12 if major else 8,165+actor.phase*20+actor.zone*7)
 	match attack.extra:
+		"guard","heal","haste":
+			for ally in actor.field.units:
+				if ally==actor or ally.get_script()!=actor.get_script() or ally.kind==actor.Kind.KING or ally.position.distance_to(actor.position)>126:
+					continue
+				match attack.extra:
+					"guard": ally.box.conditions.apply("shield",3,16)
+					"heal": ally.vitals.heal(18)
+					"haste": ally.box.conditions.apply("haste",3)
+				actor.field.effects.bolt(actor.position,ally.position,GLOW[actor.zone])
 		"shock": actor.director.shock(actor,actor.position,actor.phase)
 		"call": actor.director.summon(actor.phase)
 		"warp":

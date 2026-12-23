@@ -134,6 +134,8 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool, variant
 		if elite:
 			vitals.max_health = maxf(vitals.max_health,roundf(128*director.health_scale))
 			box.conditions.boss = true
+	if zone>=0 and not minion:
+		vitals.max_health = ceilf(vitals.max_health*(1.18+0.05*zone if kind==Kind.KING else 1.4+0.1*zone))
 	vitals.health = vitals.max_health
 	vitals.invulnerable = 0
 	turn = 1 if index%2==0 else -1
@@ -315,6 +317,8 @@ func _pursue(face: Vector2, distance: float) -> Vector2:
 func _next_move() -> int:
 	if crest<0:
 		return kind
+	if zone>=0:
+		return Move.SIGIL if pattern%2==1 or (pattern==0 and elite) else kind
 	if elite:
 		match pattern%3:
 			0: return Move.FAN if phase else Move.SIGIL
@@ -353,6 +357,8 @@ func _execute() -> void:
 		director.attacks[key] = director.attacks.get(key,0)+1
 	_enter(State.ATTACK,0.37 if move==Move.CHARGE else 0.28)
 	cooldown = COOLDOWN[kind]*(0.85 if elite else 1.0)*(1.0-0.12*phase)
+	if zone>=0 and kind!=Kind.KING:
+		cooldown *= 0.86
 	var delta: Vector2 = field.hero.position-position
 	match move:
 		Move.SIGIL:
@@ -442,15 +448,18 @@ func _roots(count: int) -> void:
 		director.rune(self,at,28,0.41+n*0.14,16,&"slow")
 
 func _harm(damage: int, push: float, direction: Vector2) -> void:
-	var hit := Strike.new(self,direction,damage*(1.35 if elite else 1.0),push)
+	var hit := Strike.new(self,direction,damage*_power(),push)
 	if zone>=0 and kind==Kind.BONE:
 		hit.status = Lords.HEX[zone]
 	elif forest and kind==Kind.BONE:
 		hit.status = &"poison"
 	field.hero.hurtbox.receive(hit)
 
+func _power() -> float:
+	return (1.35 if elite else 1.0)*(1.2+zone*0.12 if zone>=0 else 1.0)
+
 func _shoot(d: Vector2, damage: int, speed: float) -> void:
-	var hit := Strike.new(self,d,damage*(1.35 if elite else 1.0),85)
+	var hit := Strike.new(self,d,damage*_power(),85)
 	if zone>=0:
 		hit.status = Lords.HEX[zone]
 	elif move==Move.FAN:

@@ -296,6 +296,8 @@ func _count() -> void:
 	high_water = maxi(total_active,high_water)
 
 func _cap() -> int:
+	if zone>=0:
+		return mini(LIMIT,10+zone*2+wave*2)
 	return mini(LIMIT,4+wave*2+mini(3,field.hero.level/3))
 
 func _next_wave() -> void:
@@ -312,7 +314,7 @@ func _next_wave() -> void:
 		_boss_wave()
 	elif zone>=0 and wave<=Regions.DECKS[zone].size():
 		stage = Stage.WAVE
-		planned = Regions.DECKS[zone][wave-1].size()
+		planned = Regions.DECKS[zone][wave-1].size()*2+zone
 		frontier.wave_start()
 		field.sound.play(&"warning",0.86+zone*0.06)
 	elif forest and wave<=3:
@@ -344,7 +346,7 @@ func _deal() -> void:
 	if forest:
 		elite = (wave>=2 or trail.thicket) and spawned==planned-1
 	elif zone>=0:
-		elite = (wave>=2 and spawned==planned-1) or (zone>=3 and wave>=3 and spawned==2)
+		elite = (wave>=2 and spawned==planned-1) or (zone>=3 and wave>=3 and spawned==2) or (planned>=14 and spawned==planned/2)
 	if delve.rules&2 and spawned==0:
 		elite = true
 	var point := _spawn_point()
@@ -361,6 +363,8 @@ func _deal() -> void:
 	spawned += 1
 	var pace := 1.0+minf(elapsed*0.004,0.42)+minf(field.hero.level*0.025,0.23)
 	delay = (0.9 if wave<3 else 0.54)*(1.0+total_active*0.055)/(pace*difficulty)
+	if zone>=0:
+		delay *= 0.16 if spawned%3 else 0.92
 	total_active += 1
 
 func _spawn_point() -> Vector2:

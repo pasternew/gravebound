@@ -9,6 +9,7 @@ func run() -> void:
 	var director = world.run
 	var names := {}
 	var forms := {}
+	var skills := {}
 	for zone in 5:
 		director.zone = zone
 		for kind in 6:
@@ -20,6 +21,7 @@ func run() -> void:
 				mob.pattern = 1
 				mob._prepare(Vector2.LEFT)
 				expect(mob.move==mob.Move.SIGIL and not mob.attack_plan.is_empty(),"regional movement")
+				skills[hash(mob.attack_plan)] = true
 				mob._execute()
 			else:
 				director.boss = mob
@@ -47,6 +49,7 @@ func run() -> void:
 			world.arena.clear()
 			mob.release()
 	expect(forms.size()>=15,"regional attacks")
+	expect(skills.size()==25,"distinct troop techniques")
 	director.zone = -1
 	var old = director.spawn(5,director.START)
 	expect(old.sprite.visible and not old.aspect.visible and old.attack_plan.is_empty(),"recycled")
