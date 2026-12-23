@@ -5,12 +5,16 @@ const HOME := Rect2(205,273,230,34)
 var run: Node
 var age := 0.0
 var initial_xp := 0
+var initial_mastery := 0
+var initial_seals := 0
 var xp := 0
 var victory := false
 var hover := false
 
 func start() -> void:
 	initial_xp = run.field.hero.xp
+	initial_mastery = run.world.chronicle.data.mastery
+	initial_seals = run.world.chronicle.data.seals
 	hide()
 
 func reveal() -> void:
@@ -18,7 +22,7 @@ func reveal() -> void:
 		return
 	var hero: Node = run.field.hero
 	victory = run.stage==run.Stage.WON
-	xp = hero.xp-initial_xp
+	xp = hero.xp-initial_xp+run.world.chronicle.data.mastery-initial_mastery
 	for level in range(run.level_base,hero.level):
 		xp += hero.career.required(level)
 	age = 1.0 if run.field.effects.reduced else 0.0
@@ -94,6 +98,13 @@ func _draw() -> void:
 	var status := "Готово к сдаче заданий   ·   %d"%ready if ready else "Уровень героя   ·   %d"%hero.level
 	if not ready and hero.level>run.level_base:
 		status = "Уровень героя    %d   →   %d"%[run.level_base,hero.level]
+	if run.delve.mode==2:
+		status = "Этаж %d   ·   Рекорд %d"%[run.delve.depth,run.world.chronicle.data.depth]
+	elif not victory and run.delve.mode==3 and run.elapsed>=run.delve.TIME_LIMIT:
+		status = "Время вышло"
+	var earned: int = run.world.chronicle.data.seals-initial_seals
+	if earned>0:
+		status += "    ·    Печати +%d"%earned
 	middle(status,320,258,12,JADE if ready or hero.level>run.level_base else DIM,380)
 	button("E    Вернуться в убежище",HOME,hover and run.delay<=0)
 	if run.delay>0:

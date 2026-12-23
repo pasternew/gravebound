@@ -56,6 +56,8 @@ const Regions = preload("res://world/regions.gd")
 const Lords = preload("res://run/lords.gd")
 var zone := -1
 var frontier := preload("res://run/frontier.gd").new()
+var delve := preload("res://run/delve.gd").new()
+var omens := preload("res://run/omens.gd").new()
 var trail := preload("res://run/trail.gd").new()
 
 func setup(court: Node, overlay: Node) -> void:
@@ -77,6 +79,13 @@ func setup(court: Node, overlay: Node) -> void:
 	frontier.position = START
 	add_child(frontier)
 	frontier.hide()
+	delve.run = self
+	delve.position = START
+	add_child(delve)
+	delve.hide()
+	omens.run = self
+	add_child(omens)
+	omens.hide()
 	for i in LIMIT:
 		var enemy := Enemy.new()
 		world.get_node("Actors").add_child(enemy)
@@ -114,10 +123,15 @@ func begin(in_forest := false, territory := -1) -> void:
 	delay = 2.4
 	if forest:
 		trail.begin()
+	delve.begin()
+	if zone>=0 and not delve.mode:
+		omens.begin()
 	hud.show()
 	hud.queue_redraw()
 
 func finish() -> void:
+	omens.reset()
+	delve.reset()
 	frontier.reset()
 	zone = -1
 	forest = false
@@ -142,10 +156,13 @@ func lose() -> void:
 	if stage in [Stage.OFF,Stage.LOST,Stage.WON]:
 		return
 	stage = Stage.LOST
+	world.chronicle.data.losses += 1
 	field.hero.bag.settle(true)
 	_end_screen()
 
 func _end_screen() -> void:
+	omens.reset()
+	delve.hide()
 	frontier.reset()
 	_clear_draft()
 	music.stop()
@@ -170,7 +187,10 @@ func _physics_process(dt: float) -> void:
 		stage = Stage.FINALE
 		field.hero.spells.clear()
 		loot.victory()
-		if zone<0:
+		world.chronicle.complete(self)
+		omens.reset()
+		delve.hide()
+		if zone<0 and not delve.mode:
 			world.contracts.victory()
 		frontier.reset()
 		world.checkpoint.emit()
@@ -210,11 +230,19 @@ func _physics_process(dt: float) -> void:
 		trail.tick(dt)
 		if stage==Stage.LOST or world.travelling:
 			return
+	if delve.mode:
+		delve.tick(dt)
+		if stage==Stage.LOST or world.travelling:
+			return
+	elif zone>=0 and stage==Stage.WAVE:
+		omens.tick(dt)
+		if stage==Stage.LOST or world.travelling:
+			return
 	if zone>=0 and stage in [Stage.WAVE,Stage.BOSS]:
 		frontier.tick(dt)
 		if stage==Stage.LOST:
 			return
-	if stage==Stage.BREAK and delay<=0 and not (forest and trail.rest):
+	if stage==Stage.BREAK and delay<=0 and not delve.camp and not (forest and trail.rest):
 		_next_wave()
 	if stage==Stage.WAVE:
 		if spawned<planned and delay<=0 and total_active<_cap():
@@ -222,7 +250,10 @@ func _physics_process(dt: float) -> void:
 		elif spawned>=planned and total_active==0:
 			stage = Stage.BREAK
 			delay = 3.4
-			heal_between()
+			if delve.mode in [1,2]:
+				delve.rest()
+			else:
+				heal_between()
 			if zone>=0:
 				frontier.rest()
 			if forest:
@@ -268,13 +299,18 @@ func _cap() -> int:
 	return mini(LIMIT,4+wave*2+mini(3,field.hero.level/3))
 
 func _next_wave() -> void:
-	wave += 1
+	if not delve.second:
+		wave += 1
 	var shield: int = field.hero.bonus("barrier")
 	if shield>0:
 		field.hero.hurtbox.conditions.apply("shield",180,shield)
 	spawned = 0
 	delay = 0
-	if zone>=0 and wave<=Regions.DECKS[zone].size():
+	if delve.mode and not delve.prepare():
+		return
+	if delve.mode in [1,2]:
+		_boss_wave()
+	elif zone>=0 and wave<=Regions.DECKS[zone].size():
 		stage = Stage.WAVE
 		planned = Regions.DECKS[zone][wave-1].size()
 		frontier.wave_start()
@@ -288,32 +324,40 @@ func _next_wave() -> void:
 		planned = DECKS[wave-1].size()+mini(3,field.hero.level/4)
 		field.sound.play(&"warning",0.89)
 	else:
-		stage = Stage.BOSS
-		planned = 1
-		field.camera.zoom = Vector2.ONE
-		boss = spawn(K.KING,_spawn_point(),false,false)
-		if zone>=0:
-			frontier.wave_start()
-		field.camera.focus = boss
-		music.pitch_scale = [0.93,0.72,0.87,1.12,0.65][zone] if zone>=0 else (0.83 if forest else 1.0)
-		music.play()
-		field.sound.play(&"gate",0.63)
+		_boss_wave()
+
+func _boss_wave() -> void:
+	stage = Stage.BOSS
+	planned = 1
+	field.camera.zoom = Vector2.ONE
+	boss = spawn(K.KING,_spawn_point(),false,false)
+	if zone>=0:
+		frontier.wave_start()
+	field.camera.focus = boss
+	music.pitch_scale = [0.93,0.72,0.87,1.12,0.65][zone] if zone>=0 else (0.83 if forest else 1.0)
+	music.play()
+	field.sound.play(&"gate",0.63)
 
 func _deal() -> void:
-	var deck: Array = Regions.DECKS[zone][wave-1] if zone>=0 else (trail.deck if forest else DECKS[wave-1])
+	var deck: Array = delve.deck if delve.mode in [1,2] else (Regions.DECKS[zone][wave-1] if zone>=0 else (trail.deck if forest else DECKS[wave-1]))
 	var elite := wave>=3 and (spawned==planned-1 or (wave==4 and spawned==3))
 	if forest:
 		elite = (wave>=2 or trail.thicket) and spawned==planned-1
 	elif zone>=0:
 		elite = (wave>=2 and spawned==planned-1) or (zone>=3 and wave>=3 and spawned==2)
+	if delve.rules&2 and spawned==0:
+		elite = true
 	var point := _spawn_point()
 	var kind: int = deck[spawned%deck.size()]
 	# Preserve the guardian at the end of the underground route.
 	if zone<0 and elite and not (forest and wave==3):
 		kind = brood_rng.randi_range(0,4)
 	var crest := brood_rng.randi_range(0,4 if elite else 9)
-	if not spawn(kind,point,elite,false,crest):
+	var actor := spawn(kind,point,elite,false,crest)
+	if not actor:
 		return
+	if delve.mode in [1,2] and delve.depth%2==0 and spawned==planned-1:
+		delve.guard_room(actor)
 	spawned += 1
 	var pace := 1.0+minf(elapsed*0.004,0.42)+minf(field.hero.level*0.025,0.23)
 	delay = (0.9 if wave<3 else 0.54)*(1.0+total_active*0.055)/(pace*difficulty)
@@ -417,15 +461,20 @@ func defeated(actor: CharacterBody2D) -> void:
 	if credited.get(actor.index,-1)==actor.generation:
 		return
 	credited[actor.index] = actor.generation
+	if actor==delve.sentinel:
+		delve.sentinel = null
 	kills += 1
 	if actor.elite:
 		elites += 1
 	if not actor.summoned:
+		world.friend.on_kill()
+		world.chronicle.killed(actor)
 		if zone<0:
 			world.contracts.kill(actor.kind,actor.elite)
 		else:
 			frontier.fallen(actor)
-		loot.drop(actor)
+		if not (actor.kind==K.KING and delve.rules&32 and not delve.second):
+			loot.drop(actor)
 		if actor.kind!=K.KING:
 			orbs.append({"pos":actor.position,"xp":12 if actor.elite else 5,"chase":false})
 			var raised := int(field.hero.bonus("raise")>0)
@@ -436,7 +485,17 @@ func defeated(actor: CharacterBody2D) -> void:
 				field.hero.spells.summon(actor.position,raised)
 		field.hero.vitals.heal(field.hero.bonus("drain"))
 		var xp := 90 if actor.kind==K.KING else (22 if actor.elite else 7)
-		field.hero.gain_xp(roundi(xp*[1.4,1.85,2.35,3.0,4.0][zone]) if zone>=0 else xp)
+		var earned := roundi(xp*[1.4,1.85,2.35,3.0,4.0][zone]) if zone>=0 else xp
+		earned = roundi(earned*delve.reward)
+		if field.hero.level>=100:
+			var data: Dictionary = world.chronicle.data
+			var old: int = data.mastery/2500
+			data.mastery = mini(2147483647,data.mastery+earned)
+			if data.mastery/2500>old:
+				data.seals += 3
+				field.hero.recalculate()
+		else:
+			field.hero.gain_xp(earned)
 		if actor.kind==K.BONE and not forest and zone<0:
 			field.hero.career.contract(0)
 		if actor.elite:
@@ -444,6 +503,8 @@ func defeated(actor: CharacterBody2D) -> void:
 		if actor.kind==K.KING and not forest and zone<0:
 			field.hero.career.contract(2)
 	if actor.kind==K.KING:
+		if delve.boss_fell():
+			return
 		pending_win = true
 		field.hero.vitals.invulnerable = 2
 		field.effects.wave(actor.position,146,field.GOLD)

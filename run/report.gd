@@ -48,6 +48,11 @@ func _draw() -> void:
 		draw_rect(Rect2(207,27,round(226*ratio),1),Color("fc7362"))
 		for i in [1,2]:
 			draw_rect(Rect2(207+75*i,26,2,7),GOLD)
+	elif run.delve.mode in [1,2] and state in [run.Stage.WAVE,run.Stage.BREAK]:
+		var route = run.delve
+		label("%s   ·   %d"%[route.NAMES[route.mode],maxi(1,route.depth)],22,13,GOLD)
+		if route.hint:
+			label(route.hint,38,10,WHITE)
 	elif run.zone>=0 and state in [run.Stage.WAVE,run.Stage.BREAK]:
 		var count: int = run.Regions.DECKS[run.zone].size()
 		var subtitle := "%d / %d"%[run.wave,count]
@@ -79,8 +84,12 @@ func _draw() -> void:
 		label("Волна %d / 4    ·    Осталось %d"%[run.wave,run.planned-run.spawned+run.total_active],24,12,WHITE)
 	elif state==run.Stage.FINALE:
 		return
-	if run.zone>=0 and run.frontier.hint:
-		label(run.frontier.hint,50 if state==run.Stage.BOSS else 39,11,WHITE)
+	if run.zone>=0 and run.frontier.hint and state in [run.Stage.WAVE,run.Stage.BOSS]:
+		label(run.frontier.hint,50 if state==run.Stage.BOSS or run.delve.hint else 39,11,WHITE)
+	if run.delve.mode==3:
+		label("Испытание   ·   %d с"%maxi(0,ceili(run.delve.TIME_LIMIT-run.elapsed)),65,11,GOLD)
+	elif state==run.Stage.WAVE and run.omens.hint:
+		label(run.omens.hint,57,10,GOLD)
 	var camera: Camera2D = run.field.camera
 	var occupied := {}
 	for enemy in run.field.units:

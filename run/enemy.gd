@@ -119,6 +119,8 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool, variant
 		radius += 2
 	box.get_child(0).shape.radius = radius
 	box.armor = ARMOR[kind]+(2 if elite else 0)
+	if director.delve.rules&1:
+		box.armor += 5
 	box.impulse = Vector2.ZERO
 	box.broken = 0
 	box.conditions.clear()
@@ -236,7 +238,11 @@ func tick(dt: float, visible_area: Rect2) -> void:
 	match state:
 		State.SEEK:
 			var reach: float = REACH[kind] if _next_move()==kind else 215
-			if cooldown<=0 and (dist<=reach or kind==Kind.KING):
+			var siege = director.omens
+			if summoned and siege.kind==siege.Kind.SIEGE and siege.targets.get(self)==generation and dist>36:
+				velocity_now = position.direction_to(siege.marker)*SPEED[kind]*0.79
+				sprite.flip_h = velocity_now.x<0
+			elif cooldown<=0 and (dist<=reach or kind==Kind.KING):
 				_prepare(face)
 			else:
 				if (director.frame+index)%3==0 or age<0.03:
@@ -276,6 +282,8 @@ func tick(dt: float, visible_area: Rect2) -> void:
 
 func _pursue(face: Vector2, distance: float) -> Vector2:
 	var speed: float = SPEED[kind]*(1.18 if elite else 1.0)*(1.0+phase*0.17)
+	if director.delve.rules&8:
+		speed *= 1.28
 	var advance := 1.0
 	var strafe := 0.0
 	match kind:

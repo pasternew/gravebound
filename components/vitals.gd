@@ -49,11 +49,13 @@ func spend_mana(cost: float) -> bool:
 	changed.emit()
 	return true
 
+var healing_factor := 1.0
+
 func heal(amount: float) -> float:
 	if health <= 0 or amount <= 0:
 		return 0
 	var old := health
-	health = minf(health+amount,max_health)
+	health = minf(health+amount*healing_factor,max_health)
 	changed.emit()
 	return health-old
 

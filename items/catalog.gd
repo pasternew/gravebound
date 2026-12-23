@@ -78,16 +78,20 @@ const BASE := {
 }
 const ATLAS := preload("res://art/relics.png")
 static var ITEMS := BASE.duplicate()
+const Myths = preload("res://items/myths.gd")
 
 static func _static_init() -> void:
 	Stock.populate(ITEMS)
 	Regalia.populate(ITEMS)
+	Myths.populate(ITEMS)
 
 const REGIONS := ["Все","Лес","Погост","Деревня","Склепы","Льды","Крепость","Бездна"]
 const ORIGINS := ["","Забытый лес","Погост","Мёртвая деревня","Древние катакомбы","Ледяные земли","Пепельная крепость","Бездна"]
 const GEMS := [Color.WHITE,Color("65e3b1"),Color("cca2ff"),Color("ffb763"),Color("d4de91"),Color("7adfff"),Color("ff7141"),Color("fa77ec")]
 
 static func region(id: String) -> int:
+	if id in Myths.IDS:
+		return 0
 	if id.begins_with("z"):
 		return 3+int(id.substr(1,1))
 	if id.begins_with("f_"):
@@ -103,6 +107,9 @@ static func region(id: String) -> int:
 	return 0
 
 static func icon(canvas: CanvasItem, index: int, center: Vector2, width := 32, tint := Color.WHITE) -> void:
+	if index in Myths.ICONS:
+		Myths.icon(canvas,index,center,width,tint)
+		return
 	if index>=2000:
 		Stock.icon(canvas,index,center,width,tint)
 		return

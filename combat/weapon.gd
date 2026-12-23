@@ -27,3 +27,4 @@ enum Style { BLADE, BOW, STAFF }
 @export var passive: StringName
 @export var rarity := 0
 @export_range(0,20) var rank := 0
+@export var evolution := -1

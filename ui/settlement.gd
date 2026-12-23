@@ -1,6 +1,8 @@
 extends "res://ui/panel.gd"
 
 signal closed
+signal chronicles
+const HALL := Rect2(205,20,150,33)
 signal workshop(station: int)
 signal route(destination: int)
 const DB = preload("res://items/catalog.gd")
@@ -172,6 +174,9 @@ func handle(event: InputEvent) -> void:
 				if EXIT.has_point(pointer):
 					closed.emit()
 					return
+				if station==MAP and mode==0 and HALL.has_point(pointer):
+					chronicles.emit()
+					return
 				if station==MAP and EXPEDITIONS.has_point(pointer):
 					_switch(1-mode)
 					return
@@ -197,10 +202,13 @@ func handle(event: InputEvent) -> void:
 	elif event.is_pressed() and not event.is_echo() and (event is InputEventKey or event is InputEventJoypadButton):
 		pointer = Vector2(-1,-1)
 		var key: int = event.physical_keycode if event is InputEventKey else {
-			JOY_BUTTON_A:KEY_SPACE,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,
+			JOY_BUTTON_A:KEY_SPACE,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_Y:KEY_H,JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,
 			JOY_BUTTON_LEFT_SHOULDER:KEY_LEFT,JOY_BUTTON_RIGHT_SHOULDER:KEY_RIGHT
 		}.get(event.button_index,0)
 		match key:
+			KEY_H:
+				if station==MAP:
+					chronicles.emit()
 			KEY_SPACE,KEY_ENTER,KEY_KP_ENTER: _activate()
 			KEY_UP,KEY_DOWN: _select(selected+(-1 if key==KEY_UP else 1))
 			KEY_LEFT,KEY_RIGHT:
@@ -220,8 +228,7 @@ func _map() -> void:
 		_atlas()
 		return
 	label("Карта поселения",37,44,17,GOLD)
-	gem(247,39,4,CREAM)
-	label("Вы здесь",258,43,11,CREAM)
+	button("H   Зал странников",HALL,HALL.has_point(pointer))
 	frame(Rect2(30,51,322,273))
 	draw_texture_rect(preload("res://art/haven.png"),Rect2(34,55,314,265),false,Color("c4b8c5"))
 	var player_pos: Vector2 = (Vector2(34,55)+(world.player.position-Vector2(1024,0))*0.49).round()

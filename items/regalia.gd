@@ -25,7 +25,8 @@ const HOUSES := [
 	["Некрополя","4c6951","c9efa1","dark",5],["Клятвы","662039","fa698a","blood",5],
 	["Инея","3968ac","aefaff","ice",6],["Пурги","6e9eae","ffffff","wind",6],
 	["Шлака","841417","ff924c","berserk",5],["Горнила","c24a1f","ffe8a8","lightning",6],
-	["Затмения","331e65","ee94ff","ability",5],["Разлома","5230a5","7cfdff","magic",5]
+	["Затмения","331e65","ee94ff","ability",5],["Разлома","5230a5","7cfdff","magic",5],
+	["Зенита","d14620","fff791","physical",4],["Ночи","2848ad","53ffd9","magic",6]
 ]
 const TRAITS := [
 	[["cost",2],["armor",1],["crit",2]],[["energy",6],["ability",3],["dodge",1]],
@@ -42,7 +43,8 @@ static var source: Image
 static var tiles := {}
 
 static func populate(items: Dictionary) -> void:
-	for h in HOUSES.size():
+	# The final two palettes are reserved for individually authored mythic pieces.
+	for h in HOUSES.size()-2:
 		var house: Array = HOUSES[h]
 		for slot in CUTS.size():
 			for cut in 3:
@@ -94,6 +96,7 @@ static func embroider(img: Image, h: int) -> Image:
 					2: stitch = x-y if x%4<2 else x+y
 					3: stitch = x/2+2*y
 					4: stitch = x*y+x-y
+					5: stitch = absi(x%6-3)*2+absi(y%6-3)
 			if posmod(stitch,7)==0 and light>0.45:
 				woven = silk*light
 			woven.a = pixel.a

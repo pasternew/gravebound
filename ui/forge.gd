@@ -206,7 +206,7 @@ func detail(state: Dictionary, weapon: bool) -> Array:
 				return [DB.RANKS[rank],"Высшая редкость","Свойства сохранены"]
 			return [DB.RANKS[rank+1],preview_gain(state,weapon),"Свойства сохраняются"]
 		4: return [Forge.RUNES[choice],effect_text(Forge.SIGILS[choice]),"Одна ячейка • заменяет руну"]
-		5: return [Forge.BRANCHES[choice],effect_text(Forge.EVOLUTIONS[choice]),"Смена пути заменяет бонус"]
+		5: return [Forge.BRANCHES[choice],effect_text(Forge.EVOLUTIONS[choice]),["Особый • разлом брони","Особый • лезвие на орбите","Особый • кровавый круг"][choice]]
 	return []
 
 func _draw() -> void:

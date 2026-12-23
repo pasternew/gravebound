@@ -17,6 +17,8 @@ var skills := preload("res://ui/skills.gd").new()
 var choices := preload("res://ui/choices.gd").new()
 var growth := preload("res://ui/growth.gd").new()
 var town_panel := preload("res://ui/settlement.gd").new()
+var hall := preload("res://ui/chronicle.gd").new()
+var companions := preload("res://ui/companions.gd").new()
 
 func _ready() -> void:
 	world.player.enabled = false
@@ -49,7 +51,21 @@ func _ready() -> void:
 	preferences.closed.connect(title.open)
 	$Intro.add_child(heroes)
 	heroes.setup(self)
-	for panel in [title,heroes,preferences,pack,town_panel,growth,skills,choices,journal]:
+	for panel in [hall,companions]:
+		$Intro.add_child(panel)
+		panel.setup(world)
+	town_panel.chronicles.connect(func():
+		town_panel.hide()
+		hall.open())
+	hall.launch.connect(_route)
+	hall.closed.connect(func():
+		hall.hide()
+		town_panel.open(town_panel.MAP))
+	hall.friends.connect(companions.open)
+	companions.closed.connect(func():
+		companions.hide()
+		hall.open())
+	for panel in [title,heroes,preferences,pack,town_panel,growth,skills,choices,journal,hall,companions]:
 		panel.visibility_changed.connect(_fade.bind(panel))
 	get_tree().paused = true
 
@@ -96,6 +112,8 @@ func _workshop(index: int) -> void:
 		pack.open_fitting()
 
 func play() -> void:
+	hall.hide()
+	companions.hide()
 	started = true
 	crest.hide()
 	pack.hide()
@@ -110,7 +128,13 @@ func play() -> void:
 		world.player.enabled = true
 
 func _input(event: InputEvent) -> void:
-	if heroes.visible:
+	if companions.visible or hall.visible:
+		if companions.visible:
+			companions.handle(event)
+		else:
+			hall.handle(event)
+		get_viewport().set_input_as_handled()
+	elif heroes.visible:
 		heroes.handle(event)
 	elif preferences.visible:
 		preferences.handle(event)
@@ -164,6 +188,10 @@ func _process(_dt: float) -> void:
 	var stats_key := Input.is_action_just_pressed("growth")
 	var map_key := Input.is_action_just_pressed("settlement")
 	var jobs_key := Input.is_action_just_pressed("contracts")
+	if hall.visible or companions.visible:
+		if map_key:
+			play()
+		return
 	if heroes.visible:
 		if pause:
 			heroes.back()

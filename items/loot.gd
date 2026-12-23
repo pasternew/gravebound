@@ -24,6 +24,8 @@ func _ready() -> void:
 	for zone in 5:
 		frontier.append([[],[],[],[],[],[]])
 	for gear in DB.ITEMS.values():
+		if gear.id in DB.Myths.IDS:
+			continue
 		var region := DB.region(gear.id)
 		if region>=3:
 			if gear.slot>=0 and gear.id not in DB.Stock.TROPHIES:
@@ -57,7 +59,7 @@ func tier(roll: int) -> int:
 func equipment(floor_rank := 0, rolls := 1) -> String:
 	var rank := floor_rank
 	var extra: int = run.field.hero.bonus("luck")
-	for i in rolls:
+	for i in rolls+run.delve.extra:
 		rank = maxi(rank,tier(rng.randi_range(0,9999)))
 	if rng.randi_range(0,99)<extra:
 		rank = mini(rank+1,5)
@@ -165,7 +167,10 @@ func open() -> void:
 	bag.notice.emit("Материалы защищены",2)
 
 func grab(d: Dictionary) -> void:
-	bag.collect(d.id,d.amount)
+	var amount: int = d.amount
+	if d.id=="gold" or DB.ITEMS[d.id].slot==-2:
+		amount = run.delve.scaled(amount)
+	bag.collect(d.id,amount)
 	if d.id=="wood" and run.forest:
 		run.world.contracts.advance(run.world.contracts.Job.TIMBER,d.amount)
 	if d.id=="ore" and not run.forest and run.zone<0:

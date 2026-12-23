@@ -31,6 +31,8 @@ var travelling := false
 const Regions = preload("res://world/regions.gd")
 const TERRITORIES := ["haven","necropolis","training","forest"]+Regions.IDS
 var victories := []
+var chronicle := preload("res://progression/chronicle.gd").new()
+var friend := preload("res://actors/companion.gd").new()
 var landscape := preload("res://world/landscape.gd").new()
 const FOREST_GATE := HAVEN+Vector2(75,-13)
 var forest_cleared := false
@@ -110,6 +112,9 @@ func _ready() -> void:
 	$Actors.add_child(arch)
 	add_child(run)
 	run.setup(self,get_parent().get_node("Interface"))
+	chronicle.setup(player)
+	add_child(friend)
+	friend.setup(self)
 	contracts.setup(self)
 	town.setup(self)
 	add_child(village)

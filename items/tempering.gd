@@ -9,11 +9,15 @@ const SETS := {
 	"Некромант":["crown","cloak","mask","pants","ring","vest","ribs","wisp","mitts","lantern"]
 }
 const SET_EFFECTS := {
+	"Зенит":[{"armor":4},{"physical":20},{"solar_pulse":1}],
+	"Ночь":[{"mana":40},{"magic":20},{"night_pulse":1}],
 	"Странник":[{"speed":15},{"radius":32},{"chest":1}],
 	"Берсерк":[{"haste":10},{"berserk":18},{"fury":4}],
 	"Некромант":[{"magic":15},{"raise":1},{"army":1}]
 }
 const SET_TEXT := {
+	"Зенит":["Броня +4","Физ. урон +20%","Особый • огненная волна"],
+	"Ночь":["Мана +40","Магия +20%","Особый • призыв и +8 маны"],
 	"Странник":["Скорость +15%","Сбор +32","Ещё 1 вещь в сундуке"],
 	"Берсерк":["Скорость атак +10%","Урон +18% при HP <40%","Ярость на 4 с при ранении"],
 	"Некромант":["Магия +15%","Скелет за убийство","Армия при призыве"]
@@ -74,6 +78,9 @@ static func valid(state: Dictionary, weapon: bool, rarity: int) -> bool:
 	return limits.has(state.affix) and state.roll>=1 and state.roll<=limits[state.affix]
 
 static func group_for(id: String) -> String:
+	var myth := DB.Myths.IDS.find(id)
+	if myth>=2:
+		return "Зенит" if myth<7 else "Ночь"
 	id = DB.Regalia.base(id)
 	for set_id in SETS:
 		if id in SETS[set_id]:
@@ -140,7 +147,9 @@ static func imbue(weapon: Resource, gear, state: Dictionary) -> Resource:
 		weapon.id = gear.id
 		weapon.title = gear.title
 		weapon.rarity = gear.rarity
-		if gear.icon>=2000:
+		if gear.icon in DB.Myths.ICONS:
+			weapon.element = DB.Myths.ELEMENT[DB.Myths.ICONS.find(gear.icon)]
+		elif gear.icon>=2000:
 			weapon.element = DB.Stock.HOUSES[(gear.icon-2000)/30][1]
 	weapon.rank = state.plus
 	weapon.rarity += state.rise
@@ -157,6 +166,7 @@ static func imbue(weapon: Resource, gear, state: Dictionary) -> Resource:
 	if state.enchant>=0:
 		weapon.element = STONES[state.enchant]
 	if state.path>=0:
+		weapon.evolution = state.path
 		weapon.title += " · "+BRANCHES[state.path]
 	return weapon
 

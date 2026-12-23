@@ -6,6 +6,7 @@ const JOBS := ["Скелеты","Элита","Король костей"]
 const GOALS := [12,4,1]
 const REWARDS := [45,80,150]
 var hero: Node
+var chronicle
 var attributes := [0,0,0,0,0,0]
 var training := 0
 var jobs := [0,0,0]
@@ -105,6 +106,9 @@ func recalculate() -> void:
 		for key in source:
 			bonuses[key] = bonuses.get(key,0)+source[key]
 	var stats: Node = hero.vitals
+	if hero.level>=100 and chronicle:
+		var mastery_rank: int = chronicle.data.get("mastery",0)/2500
+		bonuses.power = bonuses.get("power",0)+mini(50,mastery_rank)
 	stats.max_health = maxf(1,100+(hero.level-1)*5+hero.bonus("hp"))
 	stats.max_mana = 100+hero.bonus("mana")
 	stats.max_stamina = 100+hero.bonus("energy")

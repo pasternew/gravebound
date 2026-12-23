@@ -30,11 +30,47 @@ func clear() -> void:
 func begin() -> void:
 	index = 0
 	count = 1
+	if f.special:
+		resonance()
 	match f.weapon.kind:
 		K.TWIN: count = 4 if f.special else 2
 		K.RAPIER,K.FIST,K.PISTOL: count = 3 if f.special else 1
 		K.CLAW,K.SHOTGUN,K.POLEAXE: count = 2 if f.special else 1
 	fire()
+
+# Trigger once on the paid release, never once per pellet or active tick.
+func resonance() -> void:
+	var d: Vector2 = f.direction
+	var origin: Vector2 = f.hero.global_position
+	if f.hero.bonus("solar_pulse")>0:
+		var flame = f._strike(d)
+		flame.damage *= 0.62
+		flame.element = &"fire"
+		flame.targets = 20
+		seal(flame,origin,98,Color("ff993d"))
+	if f.hero.bonus("night_pulse")>0:
+		f.hero.spells.summon(origin,1)
+		f.stats.mana = minf(f.stats.max_mana,f.stats.mana+8)
+		f.stats.changed.emit()
+	match f.weapon.evolution:
+		0:
+			var crack = f._strike(d)
+			crack.damage *= 0.48
+			crack.targets = 8
+			crack.sunder = 3
+			add_wave(crack,"quake",154,0.44,21)
+		1:
+			var cyclone = f._strike(d)
+			cyclone.damage *= 0.55
+			cyclone.targets = 10
+			add_wave(cyclone,"orbit",65,0.81,15)
+		2:
+			var bite = f._strike(d)
+			bite.damage *= 0.50
+			bite.element = &"blood"
+			bite.vamp += 18
+			bite.targets = 6
+			seal(bite,origin,78,Color("fa3766"))
 
 func tick_active() -> void:
 	var next := mini(count-1,int(f.elapsed*count/f.active_time()))
@@ -51,6 +87,35 @@ func fire() -> void:
 	var start: Vector2 = f.hero.global_position
 	play_sound(w.kind)
 	f.packet = null
+	if not alt and w.id==&"dusk_edge" and f.combo==3:
+		var finisher = f._strike(aim)
+		finisher.damage *= 0.6
+		finisher.vamp += 12
+		finisher.targets = 4
+		add_wave(finisher,"crescent",145,0.42,14)
+	if not alt and w.id==&"tide_heart":
+		for side in [-1,1]:
+			var tide = f._strike(aim)
+			tide.damage *= 0.61
+			tide.status = &"slow"
+			tide.targets = 4
+			add_wave(tide,"tide",w.reach*1.35,0.88,12)
+			waves.back().side = side
+		return
+	if alt and w.id==&"dusk_edge":
+		for i in [-1,0,1]:
+			var blade = f._strike(aim.rotated(i*0.39))
+			blade.damage *= 0.5
+			blade.status = &"bleed"
+			blade.targets = 6
+			add_wave(blade,"crescent",166,0.48,15)
+	if alt and w.id==&"tide_heart":
+		var well = f._strike(aim)
+		well.targets = 20
+		well.damage *= 0.7
+		well.push = -350
+		well.status = &"slow"
+		seal(well,start,153,Color("68e0ff"))
 	match w.kind:
 		K.BOW:
 			fan(5 if alt else 1,0.15,0.72 if alt else 1.0)
@@ -289,6 +354,8 @@ func tick(dt: float) -> void:
 		var t: float = minf(1.0,w.age/w.life)
 		var prev: Vector2 = w.pos
 		match w.mode:
+			"tide":
+				w.pos = w.start+w.dir*w.reach*t+w.dir.orthogonal()*sin(TAU*t)*w.side*36
 			"orbit":
 				w.pos = hero+w.dir.rotated(t*TAU*1.25)*w.reach*minf(1,t*5)
 				if not f.field.hitbox.clear_path(hero,w.pos):
@@ -301,7 +368,7 @@ func tick(dt: float) -> void:
 					hit.struck.clear()
 					hit.direction = -w.dir
 				w.pos = hero.lerp(w.start+w.dir*w.reach,2*(1-t)) if w.back else w.start+w.dir*w.reach*2*t
-			"quake":
+			"quake","crescent":
 				w.pos = w.start+w.dir*w.reach*t
 		if w.mode!="orbit" and not f.field.hitbox.clear_path(prev,w.pos):
 			waves.remove_at(i)
@@ -317,6 +384,14 @@ func _draw() -> void:
 		var p: Vector2 = (w.pos-Vector2(0,14)).round()
 		var tint := Color(A.HUES[w.hit.weapon_kind])
 		match w.mode:
+			"tide":
+				draw_circle(p,10,Color("39baff64"))
+				draw_circle(p,6,Color("31cfff"))
+				draw_circle(p+Vector2(-1,-1),3,Color("e1ffff"))
+			"crescent":
+				var a: float = w.dir.angle()
+				draw_arc(p-w.dir*12,18,a-1.42,a+1.42,12,Color("ff3069"),5)
+				draw_arc(p-w.dir*12,20,a-1.15,a+1.15,10,Color("ffefd9"),2)
 			"return":
 				draw_set_transform(p,w.age*17)
 				draw_texture_rect_region(SHEET,Rect2(-16,-32,64,64),Rect2(4*64,4*64,64,64))

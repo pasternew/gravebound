@@ -17,7 +17,7 @@ func run() -> void:
 		counts.append([0,0,0])
 	for id in DB.ITEMS:
 		var item: Resource = DB.ITEMS[id]
-		if item.icon<1000:
+		if item.icon<1000 or id in DB.Myths.IDS:
 			continue
 		var r := DB.region(id)-1
 		expect(not names.has(item.title),"unique "+id)

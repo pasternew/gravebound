@@ -373,7 +373,8 @@ func details(at: int) -> void:
 	var tint: Color = DB.COLORS[rank]
 	var category: String = DB.SLOTS[item.slot] if item.slot>=0 else ("Зелье" if item.slot==-1 else "Материал")
 	if item.icon>=2000 and item.icon<3000:
-		var element: String = DB.Stock.HOUSES[(item.icon-2000)/30][1]
+		var myth := DB.Myths.ICONS.find(item.icon)
+		var element: String = DB.Myths.ELEMENT[myth] if myth>=0 else DB.Stock.HOUSES[(item.icon-2000)/30][1]
 		category = Forge.ELEMENT[Forge.STONES.find(element) if bag.upgrades[at].enchant<0 else bag.upgrades[at].enchant]
 	if at==selected and bag.stack_size(at)>1:
 		button("‹",PREVIOUS,PREVIOUS.has_point(cursor))
@@ -438,6 +439,8 @@ func compare(index: int) -> void:
 		lines.append(["Крит   %d%%  →  %d%%"%[from_crit,to_crit],JADE if to_crit>=from_crit else RED])
 		lines.append(["Дальность   %d  →  %d"%[base.reach,w.reach],JADE if w.reach>=base.reach else RED])
 		lines.append([bag.Arsenal.PASSIVES[w.kind],GOLD])
+		if item.icon in DB.Myths.ICONS:
+			lines.append([DB.Myths.POWERS[DB.Myths.ICONS.find(item.icon)],JADE])
 		var state: Dictionary = bag.upgrades[index]
 		if state.path>=0:
 			lines.append(["Путь • "+Forge.BRANCHES[state.path],JADE])

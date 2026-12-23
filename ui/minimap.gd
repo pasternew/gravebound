@@ -81,10 +81,22 @@ func _draw() -> void:
 			_pin(point,JADE)
 	else:
 		if run.zone>=0 and run.stage in [run.Stage.WAVE,run.Stage.BOSS]:
+			var event_point: Vector2 = run.omens.icon_point()
+			if event_point:
+				_portal(event_point,GOLD)
 			if run.zone in [2,4] or (run.zone==0 and not run.frontier.silenced):
 				_portal(run.START+run.frontier.marker,run.Regions.COLOR[run.zone])
 			for soul in run.frontier.souls:
 				_pin(run.START+soul.pos,JADE)
+		if run.delve.camp:
+			_portal(run.START+run.delve.NEXT,JADE)
+			_portal(run.START+run.delve.EXIT,GOLD)
+			if run.delve.passage:
+				_portal(run.START+run.delve.PASS,Color("d792ff"))
+			if not run.delve.bought:
+				_pin(run.START+run.delve.TRADE,GOLD)
+			if not run.delve.found:
+				_pin(run.START+run.delve.CACHE,GOLD)
 		if run.loot.chest and not run.loot.opened:
 			_pin(run.loot.chest,GOLD)
 		if run.forest and run.trail.rest:

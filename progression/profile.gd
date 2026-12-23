@@ -150,6 +150,8 @@ func _valid_snapshot(state: Dictionary) -> bool:
 		return false
 	if not _valid_world(state):
 		return false
+	if not world.chronicle.valid(state.get("chronicle",{})) or not world.friend.valid(state.get("friend",{})):
+		return false
 	if not state.get("career") is Dictionary or not state.get("bag") is Dictionary or not state.get("dry") is int:
 		return false
 	var settlement = state.get("town",{})
@@ -188,6 +190,9 @@ func restore(state: Dictionary) -> bool:
 	world.cleared = state.get("cleared",false)
 	world.forest_cleared = state.get("forest_cleared",false)
 	world.victories = state.get("victories",[]).duplicate()
+	world.chronicle.restore(state.get("chronicle",{}))
+	world.friend.restore(state.get("friend",{}))
+	hero.recalculate()
 	world.travel(true)
 	hero.position = world.haven_position(state.get("position",world.HAVEN))
 	world.camera.track(hero,Vector2i(640,540),Vector2i(1024,0))
@@ -243,6 +248,8 @@ func save(manual := false) -> bool:
 	state.cleared = world.cleared
 	state.forest_cleared = world.forest_cleared
 	state.victories = world.victories.duplicate()
+	state.chronicle = world.chronicle.data.duplicate(true)
+	state.friend = world.friend.snapshot()
 	state.position = world.haven_position(hero.position) if world.arena.safe else world.HAVEN
 	state.saved_at = int(Time.get_unix_time_from_system())
 	if not _valid_snapshot(state):
