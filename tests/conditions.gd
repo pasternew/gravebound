@@ -34,6 +34,14 @@ func run() -> void:
 	expect(not c.apply("stun",2),"hard control protection")
 	await snap("shatter")
 	c.clear()
+	var before_shield: float = a.vitals.health
+	c.apply("poison",1,4)
+	c.apply("shield",2,4)
+	c.apply("haste",0.4)
+	c.tick(0.5,box)
+	expect(not c.has("shield") and c.barrier==0 and a.vitals.health==before_shield,"poison consumes shield during tick")
+	expect(not c.has("haste") and c.has("poison"),"effects after removed shield still tick")
+	c.clear()
 	for i in 12:
 		c.apply("poison",1,2)
 	expect(c.effects.poison.layers==3,"stack cap")

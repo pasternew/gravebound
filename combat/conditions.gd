@@ -62,6 +62,9 @@ func tick(dt: float, box: Area2D) -> void:
 	if effects.is_empty():
 		return
 	for key in effects.keys():
+		# A previous damage tick can consume the shield during this pass.
+		if not effects.has(key):
+			continue
 		var e: Dictionary = effects[key]
 		e.time -= dt
 		e.tick -= dt
