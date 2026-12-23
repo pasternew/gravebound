@@ -8,6 +8,7 @@ var bag
 var rng := RandomNumberGenerator.new()
 var tiers := [[],[],[],[],[],[]]
 var woodland := [[],[],[],[],[],[]]
+var frontier: Array = []
 var ground: Array[Dictionary] = []
 var chest := Vector2.ZERO
 var opened := false
@@ -20,8 +21,14 @@ var starting_gold := 0
 
 func _ready() -> void:
 	bag = run.field.hero.bag
+	for zone in 5:
+		frontier.append([[],[],[],[],[],[]])
 	for gear in DB.ITEMS.values():
-		if gear.slot>=0 and DB.region(gear.id)!=1:
+		var region := DB.region(gear.id)
+		if region>=3:
+			if gear.slot>=0 and gear.id not in DB.Stock.TROPHIES:
+				frontier[region-3][gear.rarity].append(gear.id)
+		elif gear.slot>=0 and region!=1:
 			tiers[gear.rarity].append(gear.id)
 		elif gear.slot>=0 and gear.id!="hartmask":
 			woodland[gear.rarity].append(gear.id)
@@ -56,7 +63,28 @@ func equipment(floor_rank := 0, rolls := 1) -> String:
 		rank = mini(rank+1,5)
 	rare = rare or rank>=3
 	var group: Array = woodland[rank] if run.forest else tiers[rank]
+	if run.zone>=0:
+		var base: int = run.zone+1
+		group = frontier[run.zone][mini(5,base+int(rank>=3))]
 	return group[rng.randi_range(0,group.size()-1)]
+
+func _frontier_drop(actor: Node, point: Vector2, zone: int) -> void:
+	var prefix := DB.Stock.prefix(10+2*zone)
+	if actor.kind==run.K.KING:
+		trophy = DB.Stock.TROPHIES[zone]
+		scatter(trophy,point)
+		scatter(prefix+"heart",point)
+		scatter("gold",point,60+10*zone)
+		return
+	var chance := minf(0.25,0.055+run.field.hero.bonus("luck")*0.002)
+	if actor.elite or rng.randf()<chance:
+		scatter(equipment(2,2) if actor.elite else equipment(),point)
+	if actor.elite or rng.randf()<0.17:
+		scatter(prefix+"ore",point)
+	if rng.randf()<0.36:
+		scatter("gold",point,rng.randi_range(1,4+zone))
+	if rng.randf()<0.065:
+		scatter(["heal","blue","green"][rng.randi_range(0,2)],point)
 
 func place_chest() -> void:
 	chest = run.START
@@ -71,6 +99,9 @@ func scatter(id: String, point: Vector2, amount := 1) -> void:
 
 func drop(actor: Node) -> void:
 	var point: Vector2 = actor.position
+	if run.zone>=0:
+		_frontier_drop(actor,point,run.zone)
+		return
 	if actor.elite or actor.kind==run.K.KING or rng.randf()<0.035:
 		var deep: bool = actor.kind==run.K.KING or (run.wave>=2 and rng.randf()<0.45)
 		scatter(DB.Stock.material(0 if run.forest else 1,rng.randi_range(0,10)+(11 if deep else 0)),point)
@@ -119,7 +150,7 @@ func open() -> void:
 	if not chest or opened or not near:
 		return
 	opened = true
-	if not run.forest:
+	if not run.forest and run.zone<0:
 		run.world.contracts.advance(run.world.contracts.Job.SEAL)
 	near = false
 	bag.settle(false)
@@ -137,7 +168,7 @@ func grab(d: Dictionary) -> void:
 	bag.collect(d.id,d.amount)
 	if d.id=="wood" and run.forest:
 		run.world.contracts.advance(run.world.contracts.Job.TIMBER,d.amount)
-	if d.id=="ore" and not run.forest:
+	if d.id=="ore" and not run.forest and run.zone<0:
 		run.world.contracts.advance(run.world.contracts.Job.ORE,d.amount)
 	var item: Resource = DB.ITEMS[d.id]
 	if item.slot>=0 and item.rarity>=2:
@@ -151,7 +182,9 @@ func gather_all() -> void:
 
 func victory() -> void:
 	gather_all()
-	if run.forest:
+	if run.zone>=0:
+		run.world.conquer(run.zone)
+	elif run.forest:
 		run.world.forest_cleared = true
 	else:
 		dry = 0 if rare else dry+1

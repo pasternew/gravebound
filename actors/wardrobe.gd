@@ -60,7 +60,7 @@ func _add(img: Image, sprite: int, pos: int, shift: Vector2i, code := 0) -> void
 		if not code:
 			img.blend_rect(atlas,regions[sprite],origin)
 			return
-		var key := sprite*16+code
+		var key := Vector2i(sprite,code)
 		if not stitched.has(key):
 			if stitched.size()>=2048:
 				stitched.erase(stitched.keys()[0])

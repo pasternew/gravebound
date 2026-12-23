@@ -13,6 +13,8 @@ func run() -> void:
 	var fresh: Dictionary = bag.snapshot()
 	var names := {}
 	var counts := [[0,0,0],[0,0,0]]
+	for zone in 5:
+		counts.append([0,0,0])
 	for id in DB.ITEMS:
 		var item: Resource = DB.ITEMS[id]
 		if item.icon<1000:
@@ -30,7 +32,9 @@ func run() -> void:
 			expect(not bag.activate(slot),"cannot process twice "+id)
 			continue
 		var table: Array = loot.woodland if r==0 else loot.tiers
-		expect(id in table[item.rarity],"available "+id)
+		if r>=2:
+			table = loot.frontier[r-2]
+		expect(id in table[item.rarity] or (r>=2 and id==DB.Stock.TROPHIES[r-2]),"available "+id)
 		expect(bag.activate(slot) and bag.valid(bag.snapshot()),"equip "+id)
 		slot = bag.BAG+item.slot
 		if item.style>=0:
@@ -44,7 +48,22 @@ func run() -> void:
 			bag.upgrades[slot].crafts = 10
 			var base := DB.Regalia.base(id)
 			expect(bag.Forge.AWAKEN.has(base) and bag.bonuses_at(slot).size()>=2,"awakening "+id)
-	expect(counts==[[150,150,22],[150,150,22]],"equal regional catalogues")
+	expect(counts.slice(0,2)==[[150,150,22],[150,150,22]],"old regional catalogues")
+	for zone in 5:
+		expect(counts[zone+2]==[60,60,2],"zone catalogue "+str(zone))
+		world.run.zone = zone
+		var title: String = DB.Stock.TROPHIES[zone]
+		loot.rng.seed = 97+zone
+		for i in 200:
+			var prize: String = loot.equipment(i%6,2)
+			expect(DB.region(prize)==zone+3 and prize!=title,"isolated draw "+prize)
+		var king = world.run.spawn(world.run.K.KING,world.run.START)
+		loot.drop(king)
+		king.release()
+		expect(loot.trophy==title and loot.ground[0].id==title and loot.ground[1].id=="z%d_heart"%zone,"boss guarantee")
+		loot.ground.clear()
+	world.run.zone = -1
+	loot.trophy = ""
 	bag.restore(fresh)
 	for id in ["f_arm_0_00","f_arm_1_10","g_arm_5_21","g_arm_9_29","f_raw_08","g_raw_12","g_7_helm","f_2_cloak","f_1_gloves"]:
 		expect(bag.add(id),"preview "+id)
@@ -55,6 +74,22 @@ func run() -> void:
 	scene.pack.queue_redraw()
 	await ticks(3)
 	await snap("refine")
+	await press("inventory")
+	await ticks(8)
+	bag.restore(fresh)
+	for zone in 5:
+		var prefix := DB.Stock.prefix(10+2*zone)
+		bag.add(DB.Stock.TROPHIES[zone])
+		bag.add(prefix+"heart")
+		bag.add(prefix+str(10+zone*2)+"_helm")
+	await press("inventory")
+	await ticks(12)
+	await snap("new_trophies")
+	for zone in 5:
+		click(scene.pack.REGION.get_center())
+		expect(scene.pack.region==zone+3 and bag.cells[scene.pack.selected]==DB.Stock.TROPHIES[zone],"filter "+str(zone))
+	await ticks(3)
+	await snap("abyss_drop")
 	world.arena.sound.silence()
 	print("Regional stock: ",counts," ",checks," checks, ",failures," failures")
 	quit(1 if failures else 0)

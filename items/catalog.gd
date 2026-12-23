@@ -83,7 +83,13 @@ static func _static_init() -> void:
 	Stock.populate(ITEMS)
 	Regalia.populate(ITEMS)
 
+const REGIONS := ["Все","Лес","Погост","Деревня","Склепы","Льды","Крепость","Бездна"]
+const ORIGINS := ["","Забытый лес","Погост","Мёртвая деревня","Древние катакомбы","Ледяные земли","Пепельная крепость","Бездна"]
+const GEMS := [Color.WHITE,Color("65e3b1"),Color("cca2ff"),Color("ffb763"),Color("d4de91"),Color("7adfff"),Color("ff7141"),Color("fa77ec")]
+
 static func region(id: String) -> int:
+	if id.begins_with("z"):
+		return 3+int(id.substr(1,1))
 	if id.begins_with("f_"):
 		return 1
 	if id.begins_with("g_"):

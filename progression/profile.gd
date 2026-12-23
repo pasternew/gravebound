@@ -133,6 +133,12 @@ func _valid_world(state: Dictionary) -> bool:
 		return false
 	if not state.get("forest_cleared",false) is bool or (state.get("forest_cleared",false) and "forest" not in areas):
 		return false
+	var victories = state.get("victories",[])
+	if not victories is Array or victories.size()>world.Regions.IDS.size():
+		return false
+	for region in victories:
+		if region not in world.Regions.IDS or region not in areas or victories.count(region)!=1:
+			return false
 	return state.get("position",world.HAVEN) is Vector2
 
 func _valid_snapshot(state: Dictionary) -> bool:
@@ -181,6 +187,7 @@ func restore(state: Dictionary) -> bool:
 	world.discovered = state.get("areas",["haven"]).duplicate()
 	world.cleared = state.get("cleared",false)
 	world.forest_cleared = state.get("forest_cleared",false)
+	world.victories = state.get("victories",[]).duplicate()
 	world.travel(true)
 	hero.position = world.haven_position(state.get("position",world.HAVEN))
 	world.camera.track(hero,Vector2i(640,540),Vector2i(1024,0))
@@ -235,6 +242,7 @@ func save(manual := false) -> bool:
 	state.areas = world.discovered.duplicate()
 	state.cleared = world.cleared
 	state.forest_cleared = world.forest_cleared
+	state.victories = world.victories.duplicate()
 	state.position = world.haven_position(hero.position) if world.arena.safe else world.HAVEN
 	state.saved_at = int(Time.get_unix_time_from_system())
 	if not _valid_snapshot(state):

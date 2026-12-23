@@ -86,7 +86,9 @@ func _sort_grid() -> void:
 func filter_region() -> void:
 	source = -1
 	dragged = false
-	region = (region+1)%3
+	region = (region+1)%DB.REGIONS.size()
+	while region and not bag.cells.slice(0,bag.BAG).any(func(id): return DB.region(id)==region):
+		region = (region+1)%DB.REGIONS.size()
 	_sort_grid()
 	selected = order[0]
 	message = ""
@@ -285,7 +287,7 @@ func _draw() -> void:
 	frame(Rect2(485,43,140,296))
 	label("СНАРЯЖЕНИЕ",20,32,12,GOLD)
 	button("B   Кузница",SMITH,SMITH.has_point(cursor))
-	button(["Все ›","Лес ›","Погост ›"][region],REGION,REGION.has_point(cursor) or region!=0)
+	button(DB.REGIONS[region]+" ›",REGION,REGION.has_point(cursor) or region!=0)
 	DB.icon(self,27,Vector2(341,26),22)
 	label(str(bag.gold),355,31,12,GOLD)
 	if bag.reserve.size():
@@ -324,7 +326,7 @@ func _draw() -> void:
 			var dim: bool = (dragged and i==source) or (i>=bag.QUICK and not bag.total(id))
 			DB.icon(self,item.icon,rect.get_center(),32+glow.lift(i),Color(1,1,1,0.39 if dim else 1.0))
 			if i<bag.BAG and DB.region(id):
-				gem(rect.end.x-6,rect.position.y+6,3,JADE if DB.region(id)==1 else Color("cca2ff"))
+				gem(rect.end.x-6,rect.position.y+6,3,DB.GEMS[DB.region(id)])
 			draw_rect(Rect2(rect.position+Vector2(5,rect.size.y-4),Vector2(rect.size.x-10,2)),tint)
 			if bag.is_gear(i) and bag.upgrades[i].plus:
 				draw_rect(Rect2(rect.end-Vector2(21,17),Vector2(19,13)),INK)
@@ -380,8 +382,8 @@ func details(at: int) -> void:
 	else:
 		middle(category,555,62,10,DIM)
 	if DB.region(item.id) and not (at==selected and bag.stack_size(at)>1):
-		var forest := DB.region(item.id)==1
-		middle("Забытый лес" if forest else "Погост",555,74,10,JADE if forest else Color("cca2ff"))
+		var source_region := DB.region(item.id)
+		middle(DB.ORIGINS[source_region],555,74,10,DB.GEMS[source_region],130)
 	draw_circle(Vector2(555,104),27,INK)
 	draw_arc(Vector2(555,104),28,0,TAU,36,tint)
 	DB.icon(self,item.icon,Vector2(555,104),48)

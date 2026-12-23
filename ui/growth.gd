@@ -273,7 +273,9 @@ func _weapons(id: int) -> void:
 	var rarity: int = hero.bag.rarity_at(source_slot)
 	var provenance := ""
 	if source_slot<hero.bag.END:
-		provenance = ["","  ·  Забытый лес","  ·  Погост"][DB.region(hero.bag.cells[source_slot])]
+		var region := DB.region(hero.bag.cells[source_slot])
+		if region:
+			provenance = "  ·  "+DB.REGIONS[region]
 	Arsenal.icon(self,id,Vector2(504,107),48)
 	middle(DB.RANKS[rarity]+provenance,504,142,10,DB.COLORS[rarity],198)
 	middle("Урон %d   ·   Крит %d%%"%[roundi(career.weapon_power(weapon)),roundi(career.crit_chance(weapon)*100)],504,158,12,CREAM,206)

@@ -13,8 +13,32 @@ const HOUSES := [
 	["склепа","dark","cdr",9,"crit_damage",16,"af8af2"],
 	["стужи","ice","range",10,"impact",28,"80c5ff"],
 	["крови","blood","vamp",4,"edge",4,"ff5466"],
-	["бездны","void","pierce",19,"cdr",13,"fa85ea"]
+	["бездны","void","pierce",19,"cdr",13,"fa85ea"],
+	["кузнеца","earth","impact",27,"pierce",12,"ea9657"],
+	["набатов","light","range",7,"edge",6,"f6dfa3"],
+	["костницы","dark","vamp",3,"crit_damage",23,"c4ce8d"],
+	["проклятия","blood","pierce",19,"edge",8,"dc4984"],
+	["шквала","wind","cadence",18,"range",13,"84ccfa"],
+	["мерзлоты","ice","impact",35,"cdr",18,"c1ffff"],
+	["магмы","fire","pierce",24,"crit_damage",32,"ff6630"],
+	["горнила","lightning","edge",10,"cadence",17,"ffbf46"],
+	["затмения","void","vamp",6,"cdr",19,"d486ff"],
+	["разлома","void","pierce",29,"edge",13,"8268ff"]
 ]
+const TROPHIES := ["z0_arm_11_09","z1_arm_13_12","z2_arm_15_23","z3_arm_17_06","z4_arm_19_29"]
+const RELICS := ["Молот вечевого звона","Коса покаяния","Посох белой ночи","Топор вулкана","Клинок сингулярности"]
+const ORES := [
+	["Крица","ore",2],["Язык колокола","shard",2],
+	["Прах жреца","soul",2],["Фаланга святого","bone",6],
+	["Кристалл льда","shard",2],["Сердце метели","relic",1],
+	["Обсидиан","ore",4],["Руна пламени","relic",2],
+	["Осколок бездны","soul",4],["Ядро пустоты","relic",3]
+]
+
+static func prefix(h: int) -> String:
+	if h<10:
+		return "f_" if h<5 else "g_"
+	return "z%d_"%((h-10)/2)
 const FIND := [
 	["Мох","Жёлудь","Смола","Липа","Лоза","Чага","Пыльца","Кора","Луб","Перо","Шёлк"],
 	["Мрамор","Оникс","Пепел","Глина","Соль","Прах","Воск","Уголь","Янтарь","Ладан","Сланец"]
@@ -28,14 +52,31 @@ static func populate(items: Dictionary) -> void:
 		var row: Array = HOUSES[h]
 		for k in 30:
 			var w := Item.new()
-			w.id = ("f_" if h<5 else "g_")+"arm_%d_%02d"%[h,k]
+			w.id = prefix(h)+"arm_%d_%02d"%[h,k]
 			w.title = Arms.TITLES[k]+" "+row[0]
 			w.icon = 2000+h*30+k
 			w.style = Arms.make(k).style
 			w.slot = 10+mini(w.style,1)
 			w.rarity = h%5+int(k%5==h%5)
 			w.bonuses = {"force":1+w.rarity,row[2]:row[3],row[4]:row[5]}
+			if h>=10:
+				var zone := (h-10)/2
+				w.rarity = mini(5,1+zone+int(k%4==h%4))
+				w.bonuses.force = 2+zone*2+w.rarity
+				if w.id==TROPHIES[zone]:
+					w.title = RELICS[zone]
+					w.rarity = mini(5,zone+2)
+					w.bonuses.force += 3
+					w.bonuses[["impact","vamp","cdr","edge","pierce"][zone]] = [45,6,24,14,34][zone]
 			items[w.id] = w
+		if h>=10:
+			var ore := Item.new()
+			ore.id = prefix(h)+("heart" if h%2 else "ore")
+			ore.title = ORES[h-10][0]
+			ore.slot = -2
+			ore.icon = 3044+h-10
+			ore.rarity = mini(5,1+(h-10)/2+h%2)
+			items[ore.id] = ore
 	for r in 2:
 		for i in 22:
 			var m := Item.new()
@@ -50,6 +91,8 @@ static func material(region: int, index: int) -> String:
 	return ("f_" if region==0 else "g_")+"raw_%02d"%index
 
 static func refine(icon_id: int) -> Array:
+	if icon_id>=3044:
+		return ORES[icon_id-3044].slice(1)
 	var i := icon_id-3000
 	return [YIELDS[i/22][i%11],1+i%22/11]
 
@@ -68,6 +111,8 @@ static func icon(canvas: CanvasItem, index: int, center: Vector2, width: int, ti
 		return
 	var n := index-3000
 	var color := Color(JEWELS[n%11])*tint
+	if n>=44:
+		color = Color(HOUSES[n-34][6])*tint
 	# Individual crystal facets on a twelve-column pixel grid.
 	var unit := width/12.0
 	for x in range(1,11):

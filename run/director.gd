@@ -52,6 +52,10 @@ var credited := {}
 var music := AudioStreamPlayer.new()
 var loot := preload("res://items/loot.gd").new()
 var forest := false
+const Regions = preload("res://world/regions.gd")
+const Lords = preload("res://run/lords.gd")
+var zone := -1
+var frontier := preload("res://run/frontier.gd").new()
 var trail := preload("res://run/trail.gd").new()
 
 func setup(court: Node, overlay: Node) -> void:
@@ -69,13 +73,18 @@ func setup(court: Node, overlay: Node) -> void:
 	add_child(trail)
 	trail.run = self
 	trail.hide()
+	frontier.run = self
+	frontier.position = START
+	add_child(frontier)
+	frontier.hide()
 	for i in LIMIT:
 		var enemy := Enemy.new()
 		world.get_node("Actors").add_child(enemy)
 		enemy.setup(self,i)
 		pool.append(enemy)
 
-func begin(in_forest := false) -> void:
+func begin(in_forest := false, territory := -1) -> void:
+	zone = territory
 	forest = in_forest
 	brood_rng.seed = rng.state
 	credited.clear()
@@ -97,6 +106,9 @@ func begin(in_forest := false) -> void:
 	attacks.clear()
 	level_base = field.hero.level
 	health_scale = difficulty*(1.0+minf(0.35,(level_base-1)*0.024))
+	if zone>=0:
+		health_scale *= [1.08,1.32,1.65,2.1,2.7][zone]
+		frontier.begin()
 	original_zoom = field.camera.zoom
 	pending_win = false
 	delay = 2.4
@@ -106,6 +118,8 @@ func begin(in_forest := false) -> void:
 	hud.queue_redraw()
 
 func finish() -> void:
+	frontier.reset()
+	zone = -1
 	forest = false
 	trail.hide()
 	if stage==Stage.OFF:
@@ -132,6 +146,7 @@ func lose() -> void:
 	_end_screen()
 
 func _end_screen() -> void:
+	frontier.reset()
 	_clear_draft()
 	music.stop()
 	field.clear()
@@ -155,7 +170,9 @@ func _physics_process(dt: float) -> void:
 		stage = Stage.FINALE
 		field.hero.spells.clear()
 		loot.victory()
-		world.contracts.victory()
+		if zone<0:
+			world.contracts.victory()
+		frontier.reset()
 		world.checkpoint.emit()
 		delay = 1.45
 		field.clear()
@@ -193,6 +210,10 @@ func _physics_process(dt: float) -> void:
 		trail.tick(dt)
 		if stage==Stage.LOST or world.travelling:
 			return
+	if zone>=0 and stage in [Stage.WAVE,Stage.BOSS]:
+		frontier.tick(dt)
+		if stage==Stage.LOST:
+			return
 	if stage==Stage.BREAK and delay<=0 and not (forest and trail.rest):
 		_next_wave()
 	if stage==Stage.WAVE:
@@ -202,6 +223,8 @@ func _physics_process(dt: float) -> void:
 			stage = Stage.BREAK
 			delay = 3.4
 			heal_between()
+			if zone>=0:
+				frontier.rest()
 			if forest:
 				trail.camp()
 	var visible_area := Rect2(field.camera.get_screen_center_position()-Vector2(370,270),Vector2(740,540))
@@ -251,11 +274,16 @@ func _next_wave() -> void:
 		field.hero.hurtbox.conditions.apply("shield",180,shield)
 	spawned = 0
 	delay = 0
-	if forest and wave<=3:
+	if zone>=0 and wave<=Regions.DECKS[zone].size():
+		stage = Stage.WAVE
+		planned = Regions.DECKS[zone][wave-1].size()
+		frontier.wave_start()
+		field.sound.play(&"warning",0.86+zone*0.06)
+	elif forest and wave<=3:
 		stage = Stage.WAVE
 		planned = trail.deck.size()
 		field.sound.play(&"warning",0.89)
-	elif not forest and wave<=DECKS.size():
+	elif zone<0 and not forest and wave<=DECKS.size():
 		stage = Stage.WAVE
 		planned = DECKS[wave-1].size()+mini(3,field.hero.level/4)
 		field.sound.play(&"warning",0.89)
@@ -264,20 +292,24 @@ func _next_wave() -> void:
 		planned = 1
 		field.camera.zoom = Vector2.ONE
 		boss = spawn(K.KING,_spawn_point(),false,false)
+		if zone>=0:
+			frontier.wave_start()
 		field.camera.focus = boss
-		music.pitch_scale = 0.83 if forest else 1.0
+		music.pitch_scale = [0.93,0.72,0.87,1.12,0.65][zone] if zone>=0 else (0.83 if forest else 1.0)
 		music.play()
 		field.sound.play(&"gate",0.63)
 
 func _deal() -> void:
-	var deck: Array = trail.deck if forest else DECKS[wave-1]
+	var deck: Array = Regions.DECKS[zone][wave-1] if zone>=0 else (trail.deck if forest else DECKS[wave-1])
 	var elite := wave>=3 and (spawned==planned-1 or (wave==4 and spawned==3))
 	if forest:
 		elite = (wave>=2 or trail.thicket) and spawned==planned-1
+	elif zone>=0:
+		elite = (wave>=2 and spawned==planned-1) or (zone>=3 and wave>=3 and spawned==2)
 	var point := _spawn_point()
 	var kind: int = deck[spawned%deck.size()]
 	# Preserve the guardian at the end of the underground route.
-	if elite and not (forest and wave==3):
+	if zone<0 and elite and not (forest and wave==3):
 		kind = brood_rng.randi_range(0,4)
 	var crest := brood_rng.randi_range(0,4 if elite else 9)
 	if not spawn(kind,point,elite,false,crest):
@@ -389,7 +421,10 @@ func defeated(actor: CharacterBody2D) -> void:
 	if actor.elite:
 		elites += 1
 	if not actor.summoned:
-		world.contracts.kill(actor.kind,actor.elite)
+		if zone<0:
+			world.contracts.kill(actor.kind,actor.elite)
+		else:
+			frontier.fallen(actor)
 		loot.drop(actor)
 		if actor.kind!=K.KING:
 			orbs.append({"pos":actor.position,"xp":12 if actor.elite else 5,"chase":false})
@@ -400,12 +435,13 @@ func defeated(actor: CharacterBody2D) -> void:
 			if raised>0:
 				field.hero.spells.summon(actor.position,raised)
 		field.hero.vitals.heal(field.hero.bonus("drain"))
-		field.hero.gain_xp(90 if actor.kind==K.KING else (22 if actor.elite else 7))
-		if actor.kind==K.BONE and not forest:
+		var xp := 90 if actor.kind==K.KING else (22 if actor.elite else 7)
+		field.hero.gain_xp(roundi(xp*[1.4,1.85,2.35,3.0,4.0][zone]) if zone>=0 else xp)
+		if actor.kind==K.BONE and not forest and zone<0:
 			field.hero.career.contract(0)
 		if actor.elite:
 			field.hero.career.contract(1)
-		if actor.kind==K.KING and not forest:
+		if actor.kind==K.KING and not forest and zone<0:
 			field.hero.career.contract(2)
 	if actor.kind==K.KING:
 		pending_win = true

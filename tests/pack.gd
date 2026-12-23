@@ -112,7 +112,7 @@ func check_catalog() -> void:
 		expect(item.id==key and not icons.has(item.icon),"identity "+key)
 		icons[item.icon] = true
 		if item.icon>=1000:
-			expect(DB.region(key) in [1,2],"regional asset "+key)
+			expect(DB.region(key) in range(1,8),"regional asset "+key)
 			continue
 		var rect := Rect2i(item.icon%8*32,item.icon/8*32,32,32)
 		expect(Rect2i(Vector2i.ZERO,atlas.get_size()).encloses(rect),"atlas tile "+key)

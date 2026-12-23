@@ -310,7 +310,7 @@ func _draw_looks(worn: Array[String]) -> void:
 		middle("Пока нет обликов",517,201,12,DIM,186)
 	var status := "В наличии   %d / %d"%[owned.size(),ids.size()]
 	if current and DB.region(current.id):
-		var source := "Лес" if DB.region(current.id)==1 else "Погост"
+		var source: String = DB.REGIONS[DB.region(current.id)]
 		status = "%s   ·   %d / %d   ·   Есть %d"%[source,choice+1,ids.size(),owned.size()]
 	if hover>=0 and hover!=slot:
 		status = DB.SLOTS[hover]

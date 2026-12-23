@@ -5,6 +5,9 @@ signal workshop(station: int)
 signal route(destination: int)
 const DB = preload("res://items/catalog.gd")
 const MAP := 7
+const Regions = preload("res://world/regions.gd")
+const EXPEDITIONS := Rect2(361,20,211,33)
+var preview: Texture2D
 const BOARD := 6
 const STORE := 5
 const EXIT := Rect2(581,23,32,31)
@@ -55,7 +58,7 @@ func _process(dt: float) -> void:
 	var active := selected
 	if station==MAP:
 		for i in rows.size():
-			if row_rect(i).has_point(pointer) or _pin(i).distance_to(pointer)<12:
+			if row_rect(i).has_point(pointer) or (mode==0 and _pin(i).distance_to(pointer)<12):
 				active = i
 		if not world.arena.effects.reduced:
 			clock += dt
@@ -97,7 +100,7 @@ func _switch(next: int) -> void:
 
 func _refresh() -> void:
 	if station==MAP:
-		rows = ROLES
+		rows = ROLES if mode==0 else Regions.NAMES
 	elif station==BOARD:
 		rows = world.contracts.rows()
 	elif mode==4:
@@ -115,6 +118,8 @@ func _select(index: int) -> void:
 	result = ""
 	confirming = false
 	selected = posmod(index,rows.size()) if rows else 0
+	if station==MAP and mode==1:
+		preview = preload("res://world/landscape.gd").backdrop(selected)
 	if selected<first:
 		first = selected
 	if selected>=first+5:
@@ -123,7 +128,12 @@ func _select(index: int) -> void:
 
 func _activate() -> void:
 	if station==MAP:
-		route.emit(selected)
+		if mode==0:
+			route.emit(selected)
+		elif world.unlocked(selected):
+			route.emit(10+selected)
+		else:
+			world.arena.sound.play(&"block",0.75)
 		return
 	if read_only or not rows or not rows[selected].action:
 		return
@@ -141,6 +151,8 @@ func tab_rect(i: int) -> Rect2:
 
 func row_rect(i: int) -> Rect2:
 	if station==MAP:
+		if mode==1:
+			return Rect2(362,59+43*i,238,41)
 		return Rect2(362,57+22*i,242,22)
 	return Rect2(34,119+35*i,250,34)
 
@@ -160,6 +172,9 @@ func handle(event: InputEvent) -> void:
 				if EXIT.has_point(pointer):
 					closed.emit()
 					return
+				if station==MAP and EXPEDITIONS.has_point(pointer):
+					_switch(1-mode)
+					return
 				if BUY.has_point(pointer) and (station!=MAP or pointer.x>=362):
 					_activate()
 					return
@@ -169,7 +184,7 @@ func handle(event: InputEvent) -> void:
 						return
 				if station==MAP:
 					for i in rows.size():
-						if row_rect(i).has_point(pointer) or _pin(i).distance_to(pointer)<12:
+						if row_rect(i).has_point(pointer) or (mode==0 and _pin(i).distance_to(pointer)<12):
 							_select(i)
 							return
 				elif UP.has_point(pointer) or DOWN.has_point(pointer):
@@ -189,7 +204,9 @@ func handle(event: InputEvent) -> void:
 			KEY_SPACE,KEY_ENTER,KEY_KP_ENTER: _activate()
 			KEY_UP,KEY_DOWN: _select(selected+(-1 if key==KEY_UP else 1))
 			KEY_LEFT,KEY_RIGHT:
-				if tabs:
+				if station==MAP:
+					_switch(1-mode)
+				elif tabs:
 					_switch(posmod(mode+(-1 if key==KEY_LEFT else 1),tabs.size()))
 			KEY_ESCAPE: closed.emit()
 
@@ -198,6 +215,10 @@ func _pin(i: int) -> Vector2:
 	return (Vector2(34,55)+pos*0.49).round()
 
 func _map() -> void:
+	button("Дальние земли   ›" if mode==0 else "‹   Поселение",EXPEDITIONS,EXPEDITIONS.has_point(pointer))
+	if mode==1:
+		_atlas()
+		return
 	label("Карта поселения",37,44,17,GOLD)
 	gem(247,39,4,CREAM)
 	label("Вы здесь",258,43,11,CREAM)
@@ -236,6 +257,33 @@ func _map() -> void:
 	draw_circle(player_pos,6,INK)
 	gem(player_pos.x,player_pos.y,4,CREAM)
 	button("Начать забег" if selected in [7,9] else ("Тренироваться" if selected==8 else "Перейти"),Rect2(362,281,229,35),true)
+
+func _atlas() -> void:
+	var c: Color = Regions.COLOR[selected]
+	label(Regions.NAMES[selected],36,44,17,c)
+	label("Ур. %d"%world.player.level,286,43,12,CREAM)
+	frame(Rect2(30,54,322,270),c)
+	if preview:
+		draw_texture_rect_region(preview,Rect2(34,58,314,139),Rect2(0,0,896,397))
+	draw_rect(Rect2(34,172,314,25),Color("120e20df"))
+	middle(world.run.Lords.boss_name(selected),191,189,13,c,295)
+	var guide: Array = Regions.GUIDE[selected]
+	middle(guide[0],191,222,14,GOLD,300)
+	middle(guide[1],191,243,12,CREAM,302)
+	middle(guide[2],191,260,12,CREAM,302)
+	middle("Добыча   ·   "+DB.RANKS[selected+1]+"   ·   "+Regions.MATERIAL[selected],191,296,11,c,303)
+	for i in rows.size():
+		var r := row_rect(i)
+		var open_route: bool = world.unlocked(i)
+		var tint: Color = Regions.COLOR[i] if open_route else DIM
+		frame(r,tint if selected==i else TRIM,Color("422836") if selected==i or r.has_point(pointer) else INK)
+		gem(378,r.position.y+20,5,tint)
+		label(rows[i],391,r.position.y+17,12,CREAM if open_route else DIM)
+		var status := "Пройдено" if Regions.IDS[i] in world.victories else ("Доступно" if open_route else "Закрыто")
+		label(status,391,r.position.y+32,10,tint)
+		label(Regions.RANGE[i],526,r.position.y+26,12,tint,63,HORIZONTAL_ALIGNMENT_RIGHT)
+	var text := "Начать забег" if world.unlocked(selected) else "Нужен уровень %d"%Regions.LEVEL[selected]
+	button(text,Rect2(362,281,229,35),world.unlocked(selected))
 
 func _draw() -> void:
 	draw_rect(Rect2(0,0,640,360),Color("090718cf"))

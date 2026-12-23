@@ -80,6 +80,11 @@ func _draw() -> void:
 		for point in world.SHRINES:
 			_pin(point,JADE)
 	else:
+		if run.zone>=0 and run.stage in [run.Stage.WAVE,run.Stage.BOSS]:
+			if run.zone in [2,4] or (run.zone==0 and not run.frontier.silenced):
+				_portal(run.START+run.frontier.marker,run.Regions.COLOR[run.zone])
+			for soul in run.frontier.souls:
+				_pin(run.START+soul.pos,JADE)
 		if run.loot.chest and not run.loot.opened:
 			_pin(run.loot.chest,GOLD)
 		if run.forest and run.trail.rest:

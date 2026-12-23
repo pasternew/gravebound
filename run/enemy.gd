@@ -9,6 +9,10 @@ enum Kind { BONE, HOUND, WARDEN, ARCHER, HEXER, KING }
 enum State { RISE, SEEK, WIND, ATTACK, REST, STUN, SHIFT, FALL, OUT }
 enum Move { CUT, CHARGE, SMASH, SHOT, HEX, RING, SALVO, GRAVES, CALL, ROOTS, THORNS, BLOOM, SIGIL, FAN }
 const Broods = preload("res://run/broods.gd")
+const Lords = preload("res://run/lords.gd")
+var zone := -1
+var attack_plan := {}
+var aspect := preload("res://run/aspect.gd").new()
 var crest := -1
 var epithet := ""
 var pigment := Color.WHITE
@@ -84,6 +88,7 @@ func setup(owner_run: Node, slot: int) -> void:
 	sprite.vframes = 12
 	sprite.offset = Vector2(0,-32)
 	add_child(sprite)
+	add_child(aspect)
 	hide()
 
 func activate(which: int, point: Vector2, empowered: bool, minion: bool, variant := -1) -> void:
@@ -91,6 +96,10 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool, variant
 	overlay_state = -1
 	kind = which
 	forest = director.forest
+	zone = director.zone
+	attack_plan = {}
+	aspect.visible = zone>=0
+	sprite.visible = not (zone>=0 and (kind==Kind.KING or (zone==1 and minion)))
 	sprite.texture = GROVE if forest else SHEET
 	position = point
 	generation += 1
@@ -100,6 +109,11 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool, variant
 	crest = variant if not minion and kind!=Kind.KING else -1
 	epithet = Broods.title(forest,kind,crest,elite) if crest>=0 else ""
 	pigment = Color.WHITE.lerp(Color(Broods.TINT[int(forest)][crest]),0.42) if crest>=0 else Color.WHITE
+	if zone>=0:
+		epithet = Lords.boss_name(zone) if kind==Kind.KING else Lords.KIN[zone][kind]
+		if elite:
+			epithet += " "+Broods.ORDER[0][maxi(0,crest)]
+		pigment = Lords.GLOW[zone].lerp(pigment,0.43)
 	radius = [9,10,13,9,10,24][kind]
 	if elite:
 		radius += 2
@@ -284,6 +298,10 @@ func _pursue(face: Vector2, distance: float) -> Vector2:
 		advance *= course.x
 		strafe += course.y*turn
 		speed *= Broods.PACE[crest]
+	if zone>=0:
+		var motion := Lords.movement(zone,elapsed,distance)
+		advance *= motion.x
+		strafe += motion.y*turn
 	return (face*advance+face.orthogonal()*strafe).limit_length()*speed
 
 func _next_move() -> int:
@@ -305,22 +323,35 @@ func _prepare(face: Vector2) -> void:
 		pattern += 1
 	if kind==Kind.KING:
 		var cycle: Array = WOODLAND[phase] if forest else PATTERNS[phase]
-		move = cycle[pattern%cycle.size()]
+		if zone>=0:
+			cycle = Lords.CYCLE[phase]
+			move = Move.SIGIL
+			attack_plan = Lords.plan(self,cycle[pattern%cycle.size()])
+		else:
+			move = cycle[pattern%cycle.size()]
 		pattern += 1
+	elif zone>=0 and move==Move.SIGIL:
+		attack_plan = Lords.plan(self,0)
 	charge_hit = false
 	_enter(State.WIND,DELAY[move]*(1.0-0.09*phase))
+	if zone>=0 and kind==Kind.KING:
+		duration = 0.96-0.10*phase
 	if elite or kind==Kind.KING or kind==Kind.WARDEN:
 		field.sound.play(&"warning",0.58+phase*0.14)
 
 func _execute() -> void:
 	if kind==Kind.KING:
-		director.attacks[move] = director.attacks.get(move,0)+1
+		var key: int = move if zone<0 else 14+zone*3+Lords.CYCLE[phase][(pattern-1)%Lords.CYCLE[phase].size()]
+		director.attacks[key] = director.attacks.get(key,0)+1
 	_enter(State.ATTACK,0.37 if move==Move.CHARGE else 0.28)
 	cooldown = COOLDOWN[kind]*(0.85 if elite else 1.0)*(1.0-0.12*phase)
 	var delta: Vector2 = field.hero.position-position
 	match move:
 		Move.SIGIL:
-			Broods.cast(self)
+			if zone>=0:
+				Lords.cast(self,attack_plan)
+			else:
+				Broods.cast(self)
 			field.sound.play(&"staff",0.9)
 		Move.FAN:
 			for i in range(-1-phase,2+phase):
@@ -404,13 +435,17 @@ func _roots(count: int) -> void:
 
 func _harm(damage: int, push: float, direction: Vector2) -> void:
 	var hit := Strike.new(self,direction,damage*(1.35 if elite else 1.0),push)
-	if forest and kind==Kind.BONE:
+	if zone>=0 and kind==Kind.BONE:
+		hit.status = Lords.HEX[zone]
+	elif forest and kind==Kind.BONE:
 		hit.status = &"poison"
 	field.hero.hurtbox.receive(hit)
 
 func _shoot(d: Vector2, damage: int, speed: float) -> void:
 	var hit := Strike.new(self,d,damage*(1.35 if elite else 1.0),85)
-	if move==Move.FAN:
+	if zone>=0:
+		hit.status = Lords.HEX[zone]
+	elif move==Move.FAN:
 		hit.status = Broods.STATUS[int(forest)][crest]
 	elif forest:
 		hit.status = &"bleed" if kind==Kind.KING else &"poison"
@@ -444,6 +479,10 @@ func _render() -> void:
 	if flash>0 and not field.effects.reduced:
 		tint = Color(2.4,1.75,1.4,tint.a)
 	sprite.modulate = tint*pigment
+	if zone>=0:
+		aspect.modulate = tint
+		if (director.frame+index)%3==0 or overlay_state!=state:
+			aspect.queue_redraw()
 	var marked: bool = not box.conditions.effects.is_empty()
 	var animated := marked or state in [State.RISE,State.SHIFT,State.STUN,State.WIND]
 	if state!=overlay_state or vitals.health!=overlay_hp or marked!=overlay_effects or (animated and (director.frame+index)%2==0):
@@ -485,7 +524,10 @@ func _draw() -> void:
 	var origin := Vector2(0,-16)
 	match move:
 		Move.SIGIL:
-			draw_arc(mark-position,22,0,TAU,24,c,2)
+			if zone>=0:
+				Lords.preview(self,attack_plan,c)
+			else:
+				draw_arc(mark-position,22,0,TAU,24,c,2)
 		Move.FAN:
 			for i in range(-1-phase,2+phase):
 				draw_line(origin,origin+aim.rotated(i*_spread())*510,Color(c,0.55))

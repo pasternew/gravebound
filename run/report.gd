@@ -40,13 +40,21 @@ func _draw() -> void:
 	if state==run.Stage.BOSS and is_instance_valid(run.boss):
 		var ratio: float = run.boss.vitals.health/run.boss.vitals.max_health
 		draw_rect(Rect2(204,5,232,26),Color("0d0a1aaa"))
-		label(("Древень" if run.forest else "Король костей")+"   ·   "+["I","II","III"][run.boss.phase],20,13,GOLD)
+		var boss_title: String = run.Lords.boss_name(run.zone) if run.zone>=0 else ("Древень" if run.forest else "Король костей")
+		label(boss_title+"   ·   "+["I","II","III"][run.boss.phase],20,13,GOLD)
 		draw_rect(Rect2(204,24,232,11),INK)
 		draw_rect(Rect2(205,25,230,9),Color("b87950"),false)
 		draw_rect(Rect2(207,27,round(226*ratio),5),Color("be273f"))
 		draw_rect(Rect2(207,27,round(226*ratio),1),Color("fc7362"))
 		for i in [1,2]:
 			draw_rect(Rect2(207+75*i,26,2,7),GOLD)
+	elif run.zone>=0 and state in [run.Stage.WAVE,run.Stage.BREAK]:
+		var count: int = run.Regions.DECKS[run.zone].size()
+		var subtitle := "%d / %d"%[run.wave,count]
+		if state==run.Stage.BREAK:
+			subtitle = "Босс" if run.wave==count else "Волна %d"%[run.wave+1]
+			subtitle += "   ·   %d"%ceili(run.delay)
+		label(run.Regions.NAMES[run.zone]+"   ·   "+subtitle,23,12,run.Regions.COLOR[run.zone])
 	elif run.forest and state in [run.Stage.WAVE,run.Stage.BREAK]:
 		var trail = run.trail
 		if trail.rest:
@@ -71,6 +79,8 @@ func _draw() -> void:
 		label("Волна %d / 4    ·    Осталось %d"%[run.wave,run.planned-run.spawned+run.total_active],24,12,WHITE)
 	elif state==run.Stage.FINALE:
 		return
+	if run.zone>=0 and run.frontier.hint:
+		label(run.frontier.hint,50 if state==run.Stage.BOSS else 39,11,WHITE)
 	var camera: Camera2D = run.field.camera
 	var occupied := {}
 	for enemy in run.field.units:

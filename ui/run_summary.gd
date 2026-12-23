@@ -60,8 +60,11 @@ func _draw() -> void:
 		gem(320+side*24,112,3,accent)
 		draw_line(Vector2(320+side*132,58),Vector2(320+side*85,58),accent)
 		gem(320+side*85,58,3,accent)
-	middle("ЗАБЫТЫЙ ЛЕС" if run.forest else "БЕЗМОЛВНЫЙ ПОГОСТ",320,62,11,accent,166)
+	var location: String = run.Regions.NAMES[run.zone].to_upper() if run.zone>=0 else ("ЗАБЫТЫЙ ЛЕС" if run.forest else "БЕЗМОЛВНЫЙ ПОГОСТ")
+	middle(location,320,62,11,accent,166)
 	var title := "Древень повержен" if run.forest else "Король костей повержен"
+	if run.zone>=0:
+		title = "Победа   ·   "+run.Lords.boss_name(run.zone)
 	middle(title if victory else "Забег окончен",320,91,20,CREAM,380)
 	var elapsed := "%02d:%02d" % [int(run.elapsed/60),int(run.elapsed)%60]
 	var gold: int = hero.bag.gold-run.loot.starting_gold
