@@ -1,4 +1,4 @@
-extends "res://ui/panel.gd"
+extends "res://ui/hud_art.gd"
 
 const HOME := Rect2(536,271,96,81)
 const FIELD := Rect2(532,62,100,64)
@@ -43,7 +43,7 @@ func project(point: Vector2) -> Vector2:
 
 func _pin(point: Vector2, tint: Color, size := 2) -> void:
 	var p := project(point)
-	draw_circle(p,size+1,INK)
+	draw_rect(Rect2(p-Vector2.ONE*(size+1),Vector2.ONE*(2*size+3)),SHADOW)
 	draw_rect(Rect2(p-Vector2.ONE*size,Vector2.ONE*(2*size+1)),tint)
 
 func _portal(point: Vector2, tint: Color) -> void:
@@ -58,15 +58,15 @@ func _draw() -> void:
 	var run: Node = world.run
 	var training: bool = run.stage==run.Stage.OFF
 	var terrain: Texture2D = HAVEN if safe else (COURT if training else world.terrain.texture)
-	var rim := GOLD if hovered else Color("b88153")
-	frame(map_rect.grow(5),rim)
-	draw_texture_rect(terrain,map_rect,false,Color("9993b0"))
-	for corner in [map_rect.position,map_rect.end,Vector2(map_rect.position.x,map_rect.end.y),Vector2(map_rect.end.x,map_rect.position.y)]:
-		gem(corner.x,corner.y,2,rim)
+	var rim := GOLD if hovered else BRASS
+	bezel(map_rect.grow(5),rim,INK)
+	draw_texture_rect(terrain,map_rect,false,Color("c5bdc8"))
+	draw_rect(map_rect,Color("13132959"))
 	var view: Vector2 = get_viewport_rect().size/world.camera.zoom
 	var origin := project(world.camera.get_screen_center_position()-view*0.5)
 	var window := Rect2(origin,(view*map_rect.size/bounds.size).round()).intersection(map_rect)
-	draw_rect(window,Color("bbdcf066"),false)
+	draw_rect(window,Color("d7e6ff12"))
+	draw_rect(window,Color("e3edff80"),false)
 	if safe:
 		for i in 7:
 			_pin(world.destination(i),GOLD)
@@ -117,6 +117,6 @@ func _draw() -> void:
 				_pin(unit.position,RED,1)
 	var p := project(world.player.position)
 	var d := Vector2.from_angle(world.player.facing*TAU/8)
-	draw_circle(p,5,INK)
+	draw_circle(p,6,INK)
 	draw_arc(p,5,0,TAU,16,JADE)
 	draw_colored_polygon([p+d*5,p-d*3+d.orthogonal()*3,p-d*3-d.orthogonal()*3],Color.WHITE)
