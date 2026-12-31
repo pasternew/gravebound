@@ -5,6 +5,7 @@ const K = A.Type
 const CELL := Vector2i(154,108)
 var contacts: Array = []
 var sheet: Image
+var full_fx := false
 
 func run() -> void:
 	change_scene_to_file("res://game/main.tscn")
@@ -26,6 +27,7 @@ func run() -> void:
 	scene.play()
 	await ticks(60)
 	var dressed := "--dressed" in OS.get_cmdline_user_args()
+	full_fx = "--full-fx" in OS.get_cmdline_user_args()
 	if dressed:
 		for id in ["helm","vest","mantle","pants","shoes","pack"]:
 			if not hero.bag.cells.has(id):
@@ -48,6 +50,8 @@ func run() -> void:
 		if video:
 			DirAccess.make_dir_recursive_absolute("res://captures")
 			var prefix := "dressed_" if dressed else "arsenal_"
+			if full_fx:
+				prefix = "full_"+prefix
 			expect(sheet.save_png("res://captures/"+prefix+move+".png")==OK,"write contact sheet")
 	world.travel(true)
 	expect(fighter.forms.waves.is_empty() and hero.spells.allies.is_empty() and live_bolts()==0,"clean arena")
@@ -70,7 +74,7 @@ func exercise(kind: int, move: String) -> void:
 	expect(not fighter.select_class((kind+1)%30),tag+" no rearm in combat")
 	fighter.cooldowns.fill(0.0)
 	fighter.rng.seed = 923
-	field.effects.reduced = true
+	field.effects.reduced = not full_fx
 	# Put the target in the intended contact band. Keep the others out of the way.
 	var reach: int = {K.WHIP:90,K.SPEAR:86,K.ORB:77,K.BOOMERANG:74,K.CHAIN:76 if alt else 45}.get(kind,35)
 	target.home = hero.position+Vector2(reach,0)
@@ -111,7 +115,19 @@ func exercise(kind: int, move: String) -> void:
 		await ticks(maxi(1,roundi(fighter.active_time()*23)))
 		await capture_cell(kind)
 	# Reverse travel and orbit are longer than a standard recovery.
-	await ticks(86 if kind in [K.ORB,K.BOOMERANG,K.CHAIN] else 54)
+	var budget := 86 if kind in [K.ORB,K.BOOMERANG,K.CHAIN] else 54
+	if full_fx:
+		# Critical and multi-hit attacks can freeze combat several times.
+		# Count simulated combat ticks and still fail on a stuck hit stop.
+		for i in budget+40:
+			if field.freeze<=0:
+				budget -= 1
+			await ticks(1)
+			if budget==0:
+				break
+		expect(budget==0,tag+" hit stop ended")
+	else:
+		await ticks(budget)
 	expect(fighter.phase==P.READY and fighter.pose_index()==-1 and not fighter.packet,tag+" recovery")
 	expect(not fighter.forms.waves and target.vitals.health<1000 and contacts.size()>0,tag+" hit and expiry")
 	if not contacts:
