@@ -13,6 +13,24 @@ const NAMES := {
 const ELEMENTS := {"fire":"burn","ice":"slow","poison":"poison","blood":"bleed","earth":"stun","dark":"curse","void":"weak"}
 const HARD := ["stun","fear","freeze"]
 const TICKS := ["burn","bleed","poison","regen"]
+const ICONS := {
+	"burn":[4,6,23,31,14], "freeze":[21,14,31,14,21], "poison":[14,31,21,14,10],
+	"bleed":[4,4,14,29,14], "stun":[4,31,14,14,17], "slow":[31,10,4,10,31],
+	"curse":[17,10,14,4,4], "weak":[18,21,10,4,4], "silence":[5,10,21,10,20],
+	"fear":[14,21,31,21,17], "regen":[4,4,31,4,4], "immune":[4,10,17,10,4],
+	"haste":[18,9,18,9,18], "shield":[31,17,17,10,4], "fury":[21,31,10,14,4]
+}
+static var badges := {}
+
+static func badge(key: String) -> Texture2D:
+	if not badges.has(key):
+		var img := Image.create_empty(5,5,false,Image.FORMAT_RGBA8)
+		for y in 5:
+			for x in 5:
+				if ICONS[key][y] & (16>>x):
+					img.set_pixel(x,y,Color(COLORS[key]))
+		badges[key] = ImageTexture.create_from_image(img)
+	return badges[key]
 var effects := {}
 var control_lock := 0.0
 var barrier := 0.0
@@ -75,7 +93,7 @@ func tick(dt: float, box: Area2D) -> void:
 			elif not has("immune") and box.vitals.invulnerable<=0:
 				var taken: float = box.vitals.hurt(absorb(e.power*e.layers))
 				if taken>0:
-					box.field.effects.number(box.global_position,str(ceili(taken)),Color(COLORS[key]))
+					box.field.effects.number(box.global_position,str(ceili(taken)),Color(COLORS[key]),false,box.get_parent())
 				if box.vitals.health<=0:
 					return
 		if e.time<=0.00001:
@@ -84,13 +102,12 @@ func tick(dt: float, box: Area2D) -> void:
 				barrier = 0
 
 func paint(canvas: Node2D, y: int) -> void:
-	var x := -4*mini(5,effects.size())
+	var x := -5*mini(5,effects.size())
 	for key in effects:
 		var col := Color(COLORS[key])
-		var pos := Vector2(x+4,y)
-		canvas.draw_circle(pos,4,Color("141024"))
-		canvas.draw_arc(pos,3,0,TAU*minf(1,effects[key].time),10,col)
-		canvas.draw_line(pos+Vector2(-1,1),pos+Vector2(1,-1),col,2)
-		x += 8
-		if x>=20:
+		canvas.draw_rect(Rect2(x,y-5,9,10),Color("141024"))
+		canvas.draw_texture(badge(key),Vector2(x+2,y-3))
+		canvas.draw_rect(Rect2(x+1,y+3,ceili(7*minf(1,effects[key].time)),1),col)
+		x += 10
+		if x>=25:
 			break

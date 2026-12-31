@@ -39,7 +39,7 @@ func award(amount: int) -> void:
 		hero.recalculate()
 		hero.vitals.heal((hero.level-old)*5)
 		hero.combat.field.sound.play(&"level")
-		hero.combat.field.effects.wave(hero.position,48,hero.combat.field.GOLD)
+		hero.combat.field.effects.rise(hero.position,hero.combat.field.GOLD,true)
 		hero.bag.notice.emit("Уровень %d   •   Получены очки"%hero.level,4)
 	hero.progress_changed.emit()
 

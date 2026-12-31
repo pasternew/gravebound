@@ -1,5 +1,8 @@
 extends Node2D
 
+const Embers = preload("res://combat/embers.gd")
+var age := 0.0
+
 var arena: Node
 var hit
 var mask: int
@@ -15,12 +18,14 @@ func launch(field: Node, origin: Vector2, packet, layer: int, velocity: float, r
 	mask = layer
 	speed = velocity
 	style = kind
+	age = 0.0
 	distance = reach
 	trail.clear()
 	visible = true
 	queue_redraw()
 
 func advance(dt: float) -> void:
+	age += dt
 	var step := minf(speed*dt,distance)
 	var finish: Vector2 = global_position+hit.direction*step
 	var ray := PhysicsRayQueryParameters2D.create(global_position,finish,mask|1)
@@ -52,8 +57,11 @@ func advance(dt: float) -> void:
 		if not hit.remaining():
 			retire()
 			return
-	trail.append(global_position)
-	if trail.size()>7:
+	if arena.effects.reduced:
+		trail.clear()
+	else:
+		trail.append(global_position)
+	if trail.size()>6:
 		trail.remove_at(0)
 	global_position = finish
 	distance -= step
@@ -73,11 +81,19 @@ func _draw() -> void:
 	var n := dir.orthogonal()
 	var tip := Vector2(0,-16)
 	var color: Color = [Color("ff574a"),Color("ffcd75"),Color("62ffdc"),Color("fc4d41")][style]
-	if hit.element in arena.Hurtbox.TINT:
+	var enemy: bool = mask==arena.PLAYER
+	if not enemy and hit.element in arena.Hurtbox.TINT:
 		color = Color(arena.Hurtbox.TINT[hit.element])
-	for i in trail.size():
-		var a := tip+trail[i]-global_position
-		draw_line(a,a+dir*6,Color(color,0.07*(i+1)),1+i/3.0)
+	if not arena.effects.reduced:
+		var last := tip
+		for i in range(trail.size()-1,-1,-1):
+			var a := (tip+trail[i]-global_position).round()
+			var t := float(i+1)/trail.size()
+			draw_line(last,a,Color(color,0.58*t*t),1+floori(t*3))
+			if style==2 and i%2==0:
+				var mote := a+n*sin(i+age*23)*4
+				draw_rect(Rect2(mote.round(),Vector2.ONE*2),Color(color,t))
+			last = a
 	if hit.weapon_kind in [20,21,22]:
 		var length_px := 5 if hit.weapon_kind==21 else 13
 		draw_line(tip,tip-dir*length_px,Color(color,0.3),4)
@@ -93,8 +109,11 @@ func _draw() -> void:
 		for side in [-1,1]:
 			draw_line(tip-dir*12,tip-dir*16+n*side*2,Color("ff7a56"),2)
 	else:
-		draw_circle(tip,12,Color(color,0.16))
-		draw_circle(tip,7,Color(color,0.5))
-		draw_circle(tip,5,color)
-		draw_circle(tip,3,Color("fff8d8"))
-		draw_line(tip-n*8,tip+n*8,Color.WHITE)
+		var frame := 0 if arena.effects.reduced else int(age*21)%8
+		Embers.draw(self,tip,hit.element,frame,dir.angle())
+		if enemy:
+			# The red forward edge identifies a hostile shot even if it shares a school.
+			var edge := PackedVector2Array([tip+n*8,tip+dir*10,tip-n*8])
+			draw_polyline(edge,Color("431322"),4)
+			draw_polyline(edge,Color("ff5846"),2)
+			draw_line(tip+dir*8,tip+dir*11,Color("fff1b4"),2)

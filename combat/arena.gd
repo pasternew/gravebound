@@ -67,8 +67,9 @@ func explode(packet, at: Vector2) -> void:
 	blast.radial = true
 	blast.center = at
 	hitbox.sweep(blast,HOSTILE,at,packet.splash,PI)
-	effects.wave(at,packet.splash,MINT)
-	effects.burst(at,MINT,12)
+	var tint := Color(Hurtbox.TINT.get(packet.element,"63ffdf"))
+	effects.wave(at,packet.splash,tint,packet.element)
+	effects.burst(at,tint,5)
 
 func _impact(hit, result: StringName, amount: float, target: Node2D) -> void:
 	var point := target.global_position
@@ -79,7 +80,9 @@ func _impact(hit, result: StringName, amount: float, target: Node2D) -> void:
 		var perfect := result == &"parry"
 		sound.play(result)
 		effects.wave(point,38 if perfect else 20,GOLD)
-		effects.burst(point,GOLD,14 if perfect else 5)
+		var guard_point: Vector2 = point-hit.direction*21
+		effects.contact(guard_point,&"gold",hit.direction,perfect)
+		effects.burst(guard_point,GOLD,9 if perfect else 3)
 		if perfect:
 			stop(0.09)
 			if is_instance_valid(hit.source) and hit.source.has_method("stun") and hit.incarnation==hit.source.get_meta("incarnation",0):
@@ -90,8 +93,13 @@ func _impact(hit, result: StringName, amount: float, target: Node2D) -> void:
 		color = Color(Hurtbox.TINT[hit.element])
 	if hit.critical:
 		color = GOLD
-	effects.number(point,str(int(amount))+("!" if hit.critical else ""),color,hit.critical)
-	effects.burst(point,color,14 if hit.critical or hit.heavy else 6)
+	effects.number(point,str(int(amount))+("!" if hit.critical else ""),color,hit.critical,target)
+	var direction: Vector2 = hit.center.direction_to(point) if hit.radial else hit.direction
+	var school: StringName = hit.element
+	if school==&"physical":
+		school = &"gold" if hit.critical else &"steel"
+	effects.contact(point,school,direction,hit.critical or hit.heavy)
+	effects.burst(point,color,8 if hit.critical or hit.heavy else 3)
 	sound.play(&"critical" if hit.critical else &"hit",randf_range(0.86,1.08))
 	if hit.heavy or hit.critical:
 		stop(0.066)

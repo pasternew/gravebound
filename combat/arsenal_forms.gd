@@ -2,6 +2,7 @@ extends Node2D
 # Attack-specific geometry and projectiles. Each pulse owns one Strike per
 # contact surface, shared across physics ticks until the next impact frame.
 const A = preload("res://combat/arsenal.gd")
+const Embers = preload("res://combat/embers.gd")
 const K = A.Type
 const Strike = preload("res://combat/strike.gd")
 const SHEET := preload("res://art/arsenal.png")
@@ -217,8 +218,8 @@ func seal(hit, center: Vector2, radius: float, tint: Color) -> void:
 	hit.radial = true
 	hit.center = center
 	f.field.hitbox.sweep(hit,f.field.HOSTILE,center,radius,PI)
-	f.field.effects.wave(center,radius,tint)
-	f.field.effects.burst(center,tint,16)
+	f.field.effects.wave(center,radius,tint,hit.element)
+	f.field.effects.burst(center,tint,7)
 
 func contact(hit, initial: bool) -> void:
 	var kind: int = f.weapon.kind
@@ -383,11 +384,11 @@ func _draw() -> void:
 	for w in waves:
 		var p: Vector2 = (w.pos-Vector2(0,14)).round()
 		var tint := Color(A.HUES[w.hit.weapon_kind])
+		var frame := 0 if f.field.effects.reduced else int(w.age*18)%8
 		match w.mode:
 			"tide":
-				draw_circle(p,10,Color("39baff64"))
-				draw_circle(p,6,Color("31cfff"))
-				draw_circle(p+Vector2(-1,-1),3,Color("e1ffff"))
+				Embers.draw(self,p,&"wind",frame)
+				Embers.draw(self,p,&"arcane",7-frame,0,0.72)
 			"crescent":
 				var a: float = w.dir.angle()
 				draw_arc(p-w.dir*12,18,a-1.42,a+1.42,12,Color("ff3069"),5)
@@ -397,12 +398,21 @@ func _draw() -> void:
 				draw_texture_rect_region(SHEET,Rect2(-16,-32,64,64),Rect2(4*64,4*64,64,64))
 				draw_set_transform(Vector2.ZERO)
 			"quake":
-				draw_arc(w.pos,w.radius,0,TAU,20,tint,2)
-				draw_line(w.pos-w.dir.orthogonal()*20,w.pos+w.dir.orthogonal()*20,tint,3)
+				var side: Vector2 = w.dir.orthogonal()
+				for i in [-1,0,1]:
+					var point: Vector2 = w.pos+side*i*w.radius*0.58-w.dir*abs(i)*6
+					Embers.draw(self,point,&"earth",8+(frame+2*abs(i))%8,w.dir.angle())
 			"orbit":
-				draw_circle(p,12,Color(tint,0.35))
-				draw_circle(p,6,tint)
-				draw_circle(p,3,Color.WHITE)
+				if w.hit.weapon_kind==K.CHAIN:
+					var hand: Vector2 = f.hero.global_position+f.hero.view.grip()
+					var chain := p-hand
+					var count_links := maxi(1,ceili(chain.length()/6))
+					for i in count_links:
+						var link := hand+chain*(float(i)/count_links)
+						draw_line(link,link+chain.normalized()*4,tint,1+i%2)
+					draw_texture_rect_region(SHEET,Rect2(p-Vector2(6,6),Vector2(12,12)),Rect2(179,159,12,12))
+				else:
+					Embers.draw(self,p,w.hit.element,frame)
 
 func play_sound(kind: int) -> void:
 	if A.BASE.has(kind):

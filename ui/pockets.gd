@@ -224,7 +224,7 @@ func _action_bar() -> void:
 		var color := Color(status.COLORS[key])
 		var p := Vector2(12+90*(index%2),90+18*(index/2))
 		cut_plate(Rect2(p,Vector2(88,16)),3,Color("100c1ee6"))
-		gem(p.x+7,p.y+8,4,color)
+		draw_texture_rect(status.badge(key),Rect2(p+Vector2(2,3),Vector2(10,10)),false)
 		var caption: String = status.NAMES[key]
 		if key=="shield":
 			caption += " "+str(ceili(status.barrier))

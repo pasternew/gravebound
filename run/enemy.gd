@@ -536,9 +536,7 @@ func _draw() -> void:
 	if state==State.RISE or state==State.SHIFT:
 		WarningArt.arrival(self,Vector2.ZERO,radius+8+7*(1-t),t,CYAN if state==State.RISE else GOLD)
 		return
-	var y: float = -HEIGHT[kind]-(5 if elite else 0)
-	if forest:
-		y = -[43,36,52,48,46,85][kind]-(18 if elite and kind==Kind.WARDEN else (6 if elite else 0))
+	var y := -bar_height()
 	box.conditions.paint(self,int(y)-17)
 	if crest>=0:
 		Broods.insignia(self,y)
@@ -551,6 +549,11 @@ func _draw() -> void:
 	if state==State.STUN:
 		for i in 3:
 			draw_circle(Vector2(cos(age*8+i*2)*9,y-4+sin(age*8+i*2)*3),1.6,CYAN)
+
+func bar_height() -> int:
+	if forest:
+		return [43,36,52,48,46,85][kind]+(18 if elite and kind==Kind.WARDEN else (6 if elite else 0))
+	return HEIGHT[kind]+(5 if elite else 0)
 
 func _draw_warning() -> void:
 	if state!=State.WIND:

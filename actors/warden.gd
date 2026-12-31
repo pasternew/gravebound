@@ -197,7 +197,7 @@ func _physics_process(dt: float) -> void:
 		state = M.IDLE
 		if moved > 0.04:
 			state = M.RUN if running and vitals.spend_stamina(19.0*dt,0.42) else M.WALK
-	dust.emitting = moved > 0.3
+	dust.emitting = moved > 0.3 and not combat.field.effects.reduced
 	view.update_pose(state,facing,dt,moved,roll_time/ROLL_DURATION)
 	weapon_view.queue_redraw()
 	var pose := combat.pose_index()
@@ -212,7 +212,7 @@ func _physics_process(dt: float) -> void:
 		move_child(weapon_view,view.get_index())
 	if state == M.ROLL:
 		trail_time -= dt
-		if trail_time <= 0 and moved > 1:
+		if trail_time <= 0 and moved > 1 and not combat.field.effects.reduced:
 			view.trail()
 			trail_time = 0.055
 		if roll_time >= ROLL_DURATION:

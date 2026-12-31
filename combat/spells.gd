@@ -126,8 +126,9 @@ func burst(id: int, pos: Vector2, d: Vector2, radius: float, half := PI) -> void
 	hit.center = pos
 	var color := Color(Box.TINT[hit.element])
 	field.hitbox.sweep(hit,field.HOSTILE,pos,radius,half)
-	field.effects.wave(pos,radius,color)
-	field.effects.burst(pos,color,10)
+	field.effects.wave(pos,radius,color,hit.element,d.angle(),half)
+	if half==PI:
+		field.effects.burst(pos,color,5)
 
 func deliver(t: Dictionary) -> void:
 	var id: int = t.id
@@ -257,9 +258,22 @@ func tick(dt: float) -> void:
 			buffered = -1
 
 func _draw() -> void:
+	var shown := {}
 	for t in tasks:
-		if t.mode=="blast":
-			draw_arc(t.pos,BOOK[t.id][5],0,TAU,36,Color(Box.TINT[ELEMENTS[t.id/6]],0.56))
+		if t.mode!="blast":
+			continue
+		var key := Vector3(t.pos.x,t.pos.y,t.id)
+		if shown.has(key):
+			continue
+		shown[key] = true
+		var r: float = BOOK[t.id][5]
+		var tint := Color(Box.TINT[ELEMENTS[t.id/6]])
+		draw_arc(t.pos,r,0,TAU,56,Color(tint,0.38))
+		if not field.effects.reduced:
+			var fraction := 1.0-clampf(t.wait/0.7,0,1)
+			for j in 4:
+				var a := j*PI/2
+				draw_arc(t.pos,r-2,a-0.74*fraction,a+0.74*fraction,12,Color(tint,0.78),2)
 	for a in allies:
 		var p: Vector2 = a.pos.round()
 		var tint := Color(Box.TINT[ELEMENTS[a.id/6]])

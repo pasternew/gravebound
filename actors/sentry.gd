@@ -133,8 +133,11 @@ func _physics_process(dt: float) -> void:
 		windup = 0.65
 		field.sound.play(&"warning")
 
+func bar_height() -> int:
+	return 48
+
 func _draw() -> void:
-	box.conditions.paint(self,-61)
+	box.conditions.paint(self,-bar_height()-13)
 	var ink := Color("100e20")
 	var gold := Color("c48350")
 	var ember := Color("ff5c3b") if active else Color("f6c563")

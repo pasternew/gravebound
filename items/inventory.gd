@@ -304,7 +304,8 @@ func use(id: String) -> bool:
 	_remove(id,1)
 	lock = 1.8
 	hero.combat.field.sound.play(&"gate",1.72)
-	hero.combat.field.effects.wave(hero.position,30,Color("65e3b1"))
+	var tint := Color("65e3b1") if stats.health>old.x else (Color("75bfff") if stats.mana>old.y else Color("ffda75"))
+	hero.combat.field.effects.rise(hero.position,tint,false)
 	changed.emit()
 	return true
 
