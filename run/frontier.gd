@@ -19,6 +19,7 @@ var chill := 0.0
 var interval := 0.0
 var direction := 0
 var vents: Array[float] = []
+var cracks := {}
 var radius := 0.0
 
 func begin() -> void:
@@ -37,6 +38,7 @@ func rest() -> void:
 		wall.queue_free()
 	fences.clear()
 	vents.clear()
+	cracks.clear()
 	hint = ""
 	phase = -1
 	age = 0
@@ -121,6 +123,7 @@ func _plan_vents() -> void:
 	var p: Vector2 = run.field.hero.position-position
 	var center := p.x if direction==0 else p.y
 	vents.clear()
+	cracks.clear()
 	var limit := 335.0 if direction==0 else 151.0
 	for offset in [0,-126,126]:
 		if offset==0 or absf(center+offset)<=limit:
@@ -212,12 +215,7 @@ func _draw() -> void:
 		draw_rect(Rect2(marker-Vector2(14,0),Vector2(28,6)),INK)
 	elif zone==3:
 		for v in vents:
-			var rect := Rect2(v-27,-174,54,338) if direction==0 else Rect2(-352,v-27,704,54)
-			draw_rect(rect,Color(WARN,0.68 if clock>=3.2 else 0.08+clock*0.05))
-			draw_rect(rect,WARN,false,2)
-			var half := 27*minf(1,clock/3.2)
-			var strip := rect.grow_individual(half-27,0,half-27,0) if direction==0 else rect.grow_individual(0,half-27,0,half-27)
-			draw_rect(strip,Color("ffda7266"))
+			_draw_vent(v)
 	elif zone==4:
 		for i in 6:
 			draw_arc(marker,radius+i*4,0,TAU,68,Color(tint,0.5/(i+1)),4)
@@ -237,3 +235,62 @@ func _draw() -> void:
 			var q := marker+Vector2(-w,2*i-25)
 			draw_rect(Rect2(q,Vector2(w*2,2)),tint.darkened(0.06*i))
 			draw_rect(Rect2(q+Vector2(2,0),Vector2(2,2)),Color("fff1ba"))
+
+func _draw_vent(center: float) -> void:
+	# Use the actual arena extent and the same perpendicular axis as _foundry.
+	var origin: Vector2 = run.bounds.position-position
+	var p := Vector2(center,origin.y) if direction==0 else Vector2(origin.x,center)
+	var axis := Vector2.DOWN if direction==0 else Vector2.RIGHT
+	var across := axis.orthogonal()
+	var length: float = run.bounds.size.y if direction==0 else run.bounds.size.x
+	var active := clock>=3.2
+	var t := minf(1,clock/3.2)
+	var heat := Color("ff6c3a").lerp(Color("ffe893"),t*t)
+	var fill := Color("e12a19").lerp(Color("ff5a1a"),t)
+	draw_line(p,p+axis*length,Color(fill,0.48 if active else 0.08+0.1*t),54)
+	for s in [-1,1]:
+		var edge: Vector2 = p+across*27*s
+		draw_line(edge,edge+axis*length,INK,3)
+		draw_line(edge,edge+axis*length,heat if active else WARN)
+		var lip: Vector2 = edge-across*roundf(22*(1-t)+2)*s
+		draw_line(lip,lip+axis*length,Color(heat,0.58),2)
+	if run.field.effects.reduced:
+		return
+	# A stable fracture opens in the floor. Only the hot core and sparks move.
+	var key := Vector2(center,direction)
+	if not cracks.has(key):
+		cracks[key] = _fracture(p,axis,length,512+roundi(center)+direction*13)
+	var shape: Dictionary = cracks[key]
+	var seam: PackedVector2Array = shape.seam
+	for fork in shape.forks:
+		draw_polyline(fork,Color("b53521") if active else INK,4 if active else 2)
+		draw_polyline(fork,heat if active else Color("dd514589"),2 if active else 1)
+	draw_polyline(seam,Color("ff681861") if active else Color("2b0b2380"),12 if active else 4)
+	draw_polyline(seam,Color("ff983f") if active else Color(WARN,0.5+t*0.5),5 if active else 1)
+	if active:
+		draw_polyline(seam,heat,2)
+		for i in range(1,seam.size(),2):
+			var rise := (int(clock*28)+i*7)%19
+			draw_rect(Rect2(seam[i]+Vector2(i%23-11,-rise),Vector2(2,3)),heat)
+
+func _fracture(p: Vector2,axis: Vector2,length: float,offset: int) -> Dictionary:
+	var across := axis.orthogonal()
+	var seam := PackedVector2Array()
+	var forks := []
+	var offsets := [-2,6,-4,1,9,-3,-8,3,0,-7,2,4,-1]
+	var distances := [8,17,13,9,19,13,16,5,12,9,10]
+	var step := 0.0
+	var i := offset
+	while true:
+		var point := p+axis*step+across*float(offsets[i%offsets.size()])
+		seam.append(point)
+		if i%4==0 and step>20 and step<length-20:
+			var side := 1 if i%8==0 else -1
+			var root := point+across*6*side+axis*7
+			var tip := p+axis*(step+4)+across*19*side
+			forks.append(PackedVector2Array([point,root,tip,tip+axis*9+across*3*side]))
+		if step>=length:
+			break
+		step = minf(length,step+float(distances[i%distances.size()]))
+		i += 1
+	return {"seam":seam,"forks":forks}

@@ -10,6 +10,12 @@ enum State { RISE, SEEK, WIND, ATTACK, REST, STUN, SHIFT, FALL, OUT }
 enum Move { CUT, CHARGE, SMASH, SHOT, HEX, RING, SALVO, GRAVES, CALL, ROOTS, THORNS, BLOOM, SIGIL, FAN }
 const Broods = preload("res://run/broods.gd")
 const Lords = preload("res://run/lords.gd")
+const WarningArt = preload("res://run/telegraph.gd")
+const SHOT_REACH := 510
+const CHARGE_SPEED := 350.0
+const CHARGE_TIME := 0.37
+const CHARGE_HIT := 26.0
+var warning_layer := Node2D.new()
 var zone := -1
 var attack_plan := {}
 var aspect := preload("res://run/aspect.gd").new()
@@ -89,6 +95,11 @@ func setup(owner_run: Node, slot: int) -> void:
 	sprite.offset = Vector2(0,-32)
 	add_child(sprite)
 	add_child(aspect)
+	# Draw locked targets below every body, regardless of actor Y sorting.
+	warning_layer.z_index = -1
+	warning_layer.draw.connect(_draw_warning)
+	add_child(warning_layer)
+	warning_layer.hide()
 	hide()
 
 func activate(which: int, point: Vector2, empowered: bool, minion: bool, variant := -1) -> void:
@@ -160,9 +171,12 @@ func release() -> void:
 	box.collision_layer = 0
 	vitals.health = 0
 	state = State.OUT
+	warning_layer.hide()
 	hide()
 
 func _enter(next: int, length := 0.0) -> void:
+	if next==State.WIND or state==State.WIND:
+		warning_layer.visible = next==State.WIND
 	state = next
 	age = 0
 	duration = length
@@ -256,8 +270,8 @@ func tick(dt: float, visible_area: Rect2) -> void:
 				_execute()
 		State.ATTACK:
 			if move==Move.CHARGE:
-				velocity_now = aim*350
-				if not charge_hit and dist<26:
+				velocity_now = aim*CHARGE_SPEED
+				if not charge_hit and dist<CHARGE_HIT:
 					_harm(13,145,aim)
 					charge_hit = true
 			if age>=duration:
@@ -355,7 +369,7 @@ func _execute() -> void:
 	if kind==Kind.KING:
 		var key: int = move if zone<0 else 14+zone*3+Lords.CYCLE[phase][(pattern-1)%Lords.CYCLE[phase].size()]
 		director.attacks[key] = director.attacks.get(key,0)+1
-	_enter(State.ATTACK,0.37 if move==Move.CHARGE else 0.28)
+	_enter(State.ATTACK,CHARGE_TIME if move==Move.CHARGE else 0.28)
 	cooldown = COOLDOWN[kind]*(0.85 if elite else 1.0)*(1.0-0.12*phase)
 	if zone>=0 and kind!=Kind.KING:
 		cooldown *= 0.86
@@ -466,7 +480,7 @@ func _shoot(d: Vector2, damage: int, speed: float) -> void:
 		hit.status = Broods.STATUS[int(forest)][crest]
 	elif forest:
 		hit.status = &"bleed" if kind==Kind.KING else &"poison"
-	field.shoot(position,hit,field.PLAYER,speed,510,3 if kind==Kind.ARCHER else 0)
+	field.shoot(position,hit,field.PLAYER,speed,SHOT_REACH,3 if kind==Kind.ARCHER else 0)
 
 func _render() -> void:
 	var t := clampf(age/maxf(0.01,duration),0,1)
@@ -480,7 +494,7 @@ func _render() -> void:
 				frame_id = int(walk_progress/3)%8
 		State.WIND:
 			row = 2
-			tint = Color(1.0+t,1.0-0.27*t,1.0-0.31*t)
+			tint = Color(1.0+0.32*t,1.0-0.18*t,1.0-0.24*t)
 		State.ATTACK: row = 3
 		State.FALL:
 			row = 4
@@ -504,6 +518,8 @@ func _render() -> void:
 	var animated := marked or state in [State.RISE,State.SHIFT,State.STUN,State.WIND]
 	if state!=overlay_state or vitals.health!=overlay_hp or marked!=overlay_effects or (animated and (director.frame+index)%2==0):
 		queue_redraw()
+		if state==State.WIND:
+			warning_layer.queue_redraw()
 		overlay_state = state
 		overlay_hp = vitals.health
 		overlay_effects = marked
@@ -518,7 +534,7 @@ func _draw() -> void:
 		return
 	var t := clampf(age/maxf(0.01,duration),0,1)
 	if state==State.RISE or state==State.SHIFT:
-		draw_arc(Vector2.ZERO,radius+8+7*(1-t),0,TAU,32,CYAN if state==State.RISE else GOLD,2)
+		WarningArt.arrival(self,Vector2.ZERO,radius+8+7*(1-t),t,CYAN if state==State.RISE else GOLD)
 		return
 	var y: float = -HEIGHT[kind]-(5 if elite else 0)
 	if forest:
@@ -535,50 +551,86 @@ func _draw() -> void:
 	if state==State.STUN:
 		for i in 3:
 			draw_circle(Vector2(cos(age*8+i*2)*9,y-4+sin(age*8+i*2)*3),1.6,CYAN)
+
+func _draw_warning() -> void:
 	if state!=State.WIND:
 		return
-	var c := Color(CRIMSON,0.52+0.48*t)
-	var origin := Vector2(0,-16)
+	var t := clampf(age/maxf(0.01,duration),0,1)
+	var simple: bool = field.effects.reduced or field.units.size()>100
+	var target := mark-position
 	match move:
 		Move.SIGIL:
 			if zone>=0:
-				Lords.preview(self,attack_plan,c)
+				Lords.preview(self,warning_layer,attack_plan,t,simple)
 			else:
-				draw_arc(mark-position,22,0,TAU,24,c,2)
+				var shape := Broods.footprints(self)
+				for offset in shape.offsets:
+					WarningArt.preview(warning_layer,target+offset,shape.radius)
 		Move.FAN:
 			for i in range(-1-phase,2+phase):
-				draw_line(origin,origin+aim.rotated(i*_spread())*510,Color(c,0.55))
+				WarningArt.ray(warning_layer,aim.rotated(i*_spread()),t,SHOT_REACH,simple)
 		Move.CUT:
-			draw_arc(Vector2.ZERO,39,aim.angle()-1.45,aim.angle()+1.45,20,c,2)
+			WarningArt.slash(warning_layer,aim,t)
 		Move.CHARGE:
-			for s in [-1,1]:
-				var side: Vector2 = aim.orthogonal()*10*s
-				draw_line(side,side+aim*132,c,2)
+			WarningArt.charge(warning_layer,t,charge_path(),CHARGE_HIT)
+			if forest and not simple:
+				for i in 3:
+					WarningArt.preview(warning_layer,aim*(40*i),17)
 		Move.SMASH:
-			draw_circle(aim*28,46,Color("ed58312f"))
-			draw_arc(aim*28,46,0,TAU,32,c,2)
+			WarningArt.rune(warning_layer,aim*28,46,t,simple)
 			if forest:
-				draw_line(aim*28,aim*(206 if elite else 118),c,2)
+				_preview_roots(5 if elite else 3)
 		Move.SHOT,Move.SALVO:
 			var count := (2+phase) if move==Move.SALVO else (1 if forest else 0)
 			for i in range(-count,count+1):
-				draw_line(origin,origin+aim.rotated(i*0.21)*510,Color(c,0.5))
-		Move.HEX,Move.GRAVES:
-			draw_arc(mark-position,36,0,TAU,32,c,2)
+				WarningArt.ray(warning_layer,aim.rotated(i*0.21),t,SHOT_REACH,simple)
+		Move.HEX:
+			WarningArt.preview(warning_layer,target,36 if forest else 38)
+		Move.GRAVES:
+			for i in range(-1-phase,2+phase):
+				WarningArt.preview(warning_layer,target+aim.orthogonal()*i*54,36)
 		Move.RING:
-			draw_arc(Vector2.ZERO,director.ring_radius(phase),0,TAU,96,Color(CRIMSON,0.65),2)
-			draw_arc(Vector2.ZERO,56-t*32,0,TAU,40,c,3)
+			WarningArt.timer(warning_layer,Vector2.ZERO,director.ring_radius(phase),t)
 		Move.CALL:
-			draw_arc(Vector2.ZERO,40,age*4,age*4+5,32,CYAN,3)
+			WarningArt.arrival(warning_layer,Vector2.ZERO,40,t,CYAN)
 		Move.ROOTS:
-			for s in [-1,1]:
-				var offset: Vector2 = aim.orthogonal()*s*28
-				draw_line(offset,offset+aim*(234+phase*44),c,2)
+			_preview_roots(5+phase)
 		Move.THORNS:
 			for i in 10+2*phase:
-				draw_line(origin,origin+aim.rotated(TAU*i/(10+2*phase))*245,Color(c,0.55),2)
+				WarningArt.ray(warning_layer,aim.rotated(TAU*i/(10+2*phase)),t,SHOT_REACH,simple)
 		Move.BLOOM:
 			for i in range(1,7):
-				draw_arc(mark-position+aim.rotated(i*TAU/7+phase)*76,32,0,TAU,24,c,1)
-			draw_arc(mark-position,50,0,TAU,32,c,2)
-	draw_arc(origin,radius+3,-PI/2,-PI/2+TAU*t,24,c,2)
+				WarningArt.preview(warning_layer,target+aim.rotated(i*TAU/7+phase)*76,32)
+			WarningArt.preview(warning_layer,target,50)
+
+func _preview_roots(count: int) -> void:
+	for n in count:
+		WarningArt.preview(warning_layer,aim*(30+n*44),28)
+
+# Project the same clamped movement as tick(), including a slide along the wall.
+# Only the portion of a speed modifier still active after wind-up affects the path.
+func charge_path() -> PackedVector2Array:
+	var room: Rect2 = director.bounds.grow(-radius)
+	var wait := maxf(0,duration-age)
+	var haste := _overlap("haste",wait)
+	var slow := _overlap("slow",wait)
+	var both := minf(haste,slow)
+	var time_left := CHARGE_TIME-maxf(haste,slow)+(haste-both)*1.32+(slow-both)*0.58+both*1.32*0.58
+	var travel := aim*CHARGE_SPEED*time_left
+	var end := (position+travel).clamp(room.position,room.end)-position
+	var path := PackedVector2Array([Vector2.ZERO])
+	var fraction := 1.0
+	for axis in 2:
+		if absf(travel[axis])>0.001:
+			fraction = minf(fraction,end[axis]/travel[axis])
+	var bend := travel*fraction
+	if bend.length_squared()>1 and bend.distance_squared_to(end)>1:
+		path.append(bend)
+	if end.length_squared()>1:
+		path.append(end)
+	return path
+
+func _overlap(key: String, wait: float) -> float:
+	if not box.conditions.has(key):
+		return 0
+	return clampf(box.conditions.effects[key].time-wait,0,CHARGE_TIME)

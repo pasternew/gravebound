@@ -44,10 +44,9 @@ static func course(crest: int, time: float, distance: float) -> Vector2:
 
 # Telegraph and damage both use Director.rune. Positions are relative to the
 # locked target so a dodge after the windup never moves the pattern.
-static func cast(actor: Node) -> void:
+static func footprints(actor: Node) -> Dictionary:
 	var forest: bool = actor.forest
 	var crest: int = actor.crest
-	var power: int = 6+int(actor.elite)*4+actor.phase*2
 	var axis: Vector2 = actor.aim.rotated(PI/2 if forest else 0.0)
 	var side := axis.orthogonal()
 	var points := [Vector2.ZERO]
@@ -66,9 +65,17 @@ static func cast(actor: Node) -> void:
 	if actor.phase:
 		points.reverse()
 		size += 5
+	return {"offsets":points,"radius":size}
+
+static func cast(actor: Node) -> void:
+	var forest: bool = actor.forest
+	var crest: int = actor.crest
+	var power: int = 6+int(actor.elite)*4+actor.phase*2
+	var shape := footprints(actor)
+	var points: Array = shape.offsets
 	for i in points.size():
 		var delay := 0.62+i*(0.46 if crest==9 else 0.13)
-		actor.director.rune(actor,actor.mark+points[i],size,delay,power,STATUS[int(forest)][crest])
+		actor.director.rune(actor,actor.mark+points[i],shape.radius,delay,power,STATUS[int(forest)][crest])
 
 static func insignia(actor: Node, y: float) -> void:
 	var crest: int = actor.crest

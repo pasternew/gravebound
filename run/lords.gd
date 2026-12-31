@@ -1,5 +1,7 @@
 extends RefCounted
 
+const WarningArt = preload("res://run/telegraph.gd")
+
 const NAMES := ["Звонарь пустоши","Королева пауков","Ледяной титан","Маршал горна","Владыка бездны"]
 const KIN := [
 	["Косарь","Бешеный пёс","Мясник","Егерь","Плакальщица"],
@@ -180,19 +182,20 @@ static func cast(actor: Node, attack: Dictionary) -> void:
 			actor.field.effects.wave(actor.position,38,GLOW[actor.zone])
 	actor.field.sound.play(&"break" if actor.zone in [0,3] else &"staff",0.57+actor.zone*0.12)
 
-static func preview(actor: Node, attack: Dictionary, tint: Color) -> void:
-	if attack.web:
+static func preview(actor: Node, layer: Node2D, attack: Dictionary, t: float, simple: bool) -> void:
+	var target: Vector2 = actor.mark-actor.position
+	if attack.web and not simple:
 		for i in 8:
-			actor.draw_line(actor.mark-actor.position,actor.mark-actor.position+Vector2.from_angle(i*PI/4)*51,Color("d4ffeb9b"))
-		for r in [18,33,49]:
-			actor.draw_arc(actor.mark-actor.position,r,0,TAU,8,Color("d4ffeb9b"))
+			layer.draw_line(target,target+Vector2.from_angle(i*PI/4)*42,Color("d4ffeb78"))
+		for r in [16,29,41]:
+			layer.draw_arc(target,r,0,TAU,9,Color("d4ffeb66"))
 	for shape in attack.traps:
-		actor.draw_arc(shape[0]-actor.position,shape[1],0,TAU,20,Color(tint,0.6))
+		WarningArt.preview(layer,shape[0]-actor.position,shape[1])
 	for direction in attack.rays:
-		actor.draw_line(Vector2(0,-16),direction*510-Vector2(0,16),Color(tint,0.56))
+		WarningArt.ray(layer,direction,t,actor.SHOT_REACH,simple)
 	if attack.extra=="shock":
-		actor.draw_arc(Vector2.ZERO,actor.director.ring_radius(actor.phase),0,TAU,60,tint)
+		WarningArt.timer(layer,Vector2.ZERO,actor.director.ring_radius(actor.phase),t)
 	if attack.extra=="warp":
 		var room: Rect2 = actor.director.bounds.grow(-actor.radius)
 		var at: Vector2 = (actor.mark+actor.aim*115).clamp(room.position,room.end)
-		actor.draw_arc(at-actor.position,24,0,TAU,24,GLOW[actor.zone],2)
+		WarningArt.arrival(layer,at-actor.position,24,t,GLOW[actor.zone])

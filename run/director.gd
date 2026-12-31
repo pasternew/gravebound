@@ -1,6 +1,7 @@
 extends Node2D
 
 const Enemy = preload("res://run/enemy.gd")
+const WarningArt = preload("res://run/telegraph.gd")
 const Strike = preload("res://combat/strike.gd")
 const K = Enemy.Kind
 const ORIGIN := Vector2(2048,0)
@@ -607,23 +608,12 @@ func _draw() -> void:
 		draw_circle(p,r+2,Color("ab75ff60"))
 		draw_colored_polygon([p+Vector2.UP*(r+2),p+Vector2.RIGHT*r,p+Vector2.DOWN*(r+2),p+Vector2.LEFT*r],Color("c696ff"))
 		draw_line(p+Vector2.UP*r,p+Vector2.LEFT*(r-1),Color.WHITE,2)
+	var simple: bool = field.effects.reduced or hazards.size()>8
 	for h in hazards:
 		var t: float = h.age/h.life
 		var point: Vector2 = h.point
 		var radius: float = h.radius
 		if h.ring:
-			draw_arc(point,radius,0,TAU,96,Color("ffb05470"))
-			var r := maxf(2,radius*t)
-			draw_arc(point,r,0,TAU,88,Color("f8443f62"),13)
-			draw_arc(point,r,0,TAU,88,Color("ffb054"),3)
-			for i in 20:
-				var v := Vector2.from_angle(i*TAU/20)
-				draw_line(point+v*r,point+v*(r+7),Color("ffeb99"),2)
+			WarningArt.shock(self,point,radius,t,h.spent,simple)
 		else:
-			draw_circle(point,radius,Color("ee183242"))
-			draw_arc(point,radius,0,TAU,36,Color("ff543b"),2)
-			draw_arc(point,maxf(1,radius*(1-t)),0,TAU,36,Color("ffe284"),2)
-			var star := PackedVector2Array()
-			for i in 6:
-				star.append(point+Vector2.from_angle(i*2*TAU/5+t)*radius)
-			draw_polyline(star,Color("ef4154aa"),1)
+			WarningArt.rune(self,point,radius,t,simple)
