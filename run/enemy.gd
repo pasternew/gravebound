@@ -109,7 +109,7 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool, variant
 	forest = director.forest
 	zone = director.zone
 	attack_plan = {}
-	aspect.visible = zone>=0
+	aspect.visible = zone>=0 or (kind!=Kind.KING and (empowered or (variant>=0 and not minion)))
 	sprite.visible = not (zone>=0 and (kind==Kind.KING or (zone==1 and minion)))
 	sprite.texture = GROVE if forest else SHEET
 	position = point
@@ -510,9 +510,9 @@ func _render() -> void:
 	if flash>0 and not field.effects.reduced:
 		tint = Color(2.4,1.75,1.4,tint.a)
 	sprite.modulate = tint*pigment
-	if zone>=0:
+	if aspect.visible:
 		aspect.modulate = tint
-		if (director.frame+index)%3==0 or overlay_state!=state:
+		if kind==Kind.KING or summoned or (director.frame+index)%3==0 or overlay_state!=state:
 			aspect.queue_redraw()
 	var marked: bool = not box.conditions.effects.is_empty()
 	var animated := marked or state in [State.RISE,State.SHIFT,State.STUN,State.WIND]
@@ -545,7 +545,6 @@ func _draw() -> void:
 		draw_rect(Rect2(-13,y-2,round(26*vitals.health/vitals.max_health),3),GOLD if elite else CRIMSON)
 	if elite:
 		draw_colored_polygon([Vector2(-6,y-11),Vector2(-3,y-8),Vector2(0,y-13),Vector2(3,y-8),Vector2(6,y-11),Vector2(4,y-5),Vector2(-4,y-5)],GOLD)
-		draw_arc(Vector2.ZERO,radius+4,0,TAU,32,Color("ffb448aa"))
 	if state==State.STUN:
 		for i in 3:
 			draw_circle(Vector2(cos(age*8+i*2)*9,y-4+sin(age*8+i*2)*3),1.6,CYAN)

@@ -81,15 +81,6 @@ static func insignia(actor: Node, y: float) -> void:
 	var crest: int = actor.crest
 	var ink := Color("171021")
 	var tint := Color(TINT[int(actor.forest)][crest])
-	for s in [-1,1]:
-		var pos := Vector2(s*(actor.radius+1),y*0.68)
-		var delta := Vector2(s*(3+crest%5),-7 if crest<5 else 7)
-		actor.draw_line(pos,pos+delta,ink,5)
-		actor.draw_line(pos,pos+delta,tint,3)
-		if actor.forest:
-			actor.draw_line(pos+delta*0.5,pos+delta*0.5+Vector2(4*s,0),tint,2)
-		if actor.phase:
-			actor.draw_circle(pos+delta,3,Color.WHITE)
 	# The underground guardian already has a persistent name and HP in the HUD.
 	if actor.elite and not (actor.forest and actor.director.wave==3):
 		var loc := Vector2(-60,y-21)
