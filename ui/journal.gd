@@ -106,12 +106,16 @@ func submit() -> void:
 			else:
 				channel.send(msg)
 
+var send_requested := false
+
 func handle(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			scroll = clampi(scroll+(2 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -2),0,maxi(lines.size()-9,0))
 			queue_redraw()
 	if event is InputEventKey and event.pressed:
+		if event.physical_keycode in [KEY_ENTER,KEY_KP_ENTER] and not event.echo:
+			send_requested = true
 		if event.keycode in [KEY_UP,KEY_DOWN]:
 			index = clampi(index+(-1 if event.keycode==KEY_UP else 1),0,history.size())
 			editor.text = history[index] if index<history.size() else ""

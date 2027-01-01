@@ -244,8 +244,8 @@ func _draw() -> void:
 		View.coffer(self,chest,run.forest,opened,time,time-opened_at,reduced)
 		if near and not run.forest:
 			var at := chest-Vector2(31,37)
-			draw_string_outline(ThemeDB.fallback_font,at,"E   Сундук",0,-1,11,4,Color("14101d"))
-			draw_string(ThemeDB.fallback_font,at,"E   Сундук",0,-1,11,Color("ffdf91"))
+			draw_string_outline(ThemeDB.fallback_font,at,run.world.get_parent().preferences.key_label("interact")+"   Сундук",0,-1,11,4,Color("14101d"))
+			draw_string(ThemeDB.fallback_font,at,run.world.get_parent().preferences.key_label("interact")+"   Сундук",0,-1,11,Color("ffdf91"))
 	var hero: Vector2 = run.field.hero.position
 	for d in ground:
 		View.pickup(self,d,hero,reduced or ground.size()>60)

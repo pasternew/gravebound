@@ -183,7 +183,7 @@ func _draw() -> void:
 		var payout: float = Book.PAY[data.rank]*(1.0+count*0.12)
 		middle("Ур. %s    ·    Здоровье ×%s    ·    Добыча ×%.2f"%[100 if mode==2 else REG.LEVEL[zone],Book.HEALTH[data.rank],payout],458,218,10,GOLD,270)
 		middle(rows[cursor]+"   ‹   ›",458,238,11,JADE,265)
-		var tip := "Q / E   Разделы     ·     ↑ ↓   Выбор"
+		var tip := shortcut("Q")+" / "+shortcut("E")+"   Разделы     ·     ↑ ↓   Выбор"
 		if cursor==2:
 			tip = "Сложность действует во всех забегах"
 		elif cursor>=3:

@@ -114,8 +114,8 @@ func _draw() -> void:
 	middle(data[2],460,163,13,GOLD,210)
 	var power := roundi((int(data[5])+rank-1)*(1.35 if branch==1 else 1.0))
 	middle("Урон %d   ·   Каждые %.1f с"%[power,data[6]],460,181,11,CREAM,211)
-	button("Q   Охота",path_box(0),branch==1)
-	button("E   Защита",path_box(1),branch==2)
+	button(shortcut("Q")+"   Охота",path_box(0),branch==1)
+	button(shortcut("E")+"   Защита",path_box(1),branch==2)
 	var help := "Ветви откроются на 3 уровне"
 	if rank>=3:
 		help = ["Выберите ветвь развития","+35% к урону спутника","Щит на %d HP при атаке"%(3+rank/3)][branch]

@@ -221,7 +221,7 @@ func _draw() -> void:
 	frame(Rect2(410,49,213,291),TRIM,Color("19152a"))
 	label("ПРИМЕРОЧНАЯ",26,35,15,GOLD)
 	middle("Для смены нужна вещь в рюкзаке",324,35,12,DIM,310)
-	button("V   К рюкзаку",BACK,BACK.has_point(cursor))
+	button(shortcut("V")+"   К рюкзаку",BACK,BACK.has_point(cursor))
 	var worn: Array[String] = []
 	for i in 10:
 		worn.append(hero.outfit(i))
@@ -236,8 +236,8 @@ func _draw() -> void:
 	_stepper(PREV_DIRECTION,NEXT_DIRECTION,ANGLES[direction])
 	_stepper(PREV_POSE,NEXT_POSE,POSES[pose])
 	if playing:
-		middle("Q   /   E",78,317,11,DIM,88)
-		middle("A   /   D",349,317,11,DIM,88)
+		middle(shortcut("Q")+" / "+shortcut("E"),78,317,11,DIM,88)
+		middle(shortcut("A")+" / "+shortcut("D"),349,317,11,DIM,88)
 		button("Пауза",PLAY,PLAY.has_point(cursor))
 	else:
 		button("‹  Кадр",PREV_FRAME,PREV_FRAME.has_point(cursor))
@@ -325,7 +325,7 @@ func _draw_looks(worn: Array[String]) -> void:
 	else:
 		middle(reason,517,284,12,JADE if current and candidate()==worn[slot] else DIM,184)
 	if not _restricted(true):
-		button("R   Вернуть исходный",RESET,RESET.has_point(cursor))
+		button(shortcut("fit_R")+"   Вернуть исходный",RESET,RESET.has_point(cursor))
 	else:
 		middle("Без изменения свойств",517,319,11,DIM,180)
 

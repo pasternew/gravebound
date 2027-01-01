@@ -139,28 +139,28 @@ func _interact() -> void:
 	var pressed: bool = Input.is_action_just_pressed("interact") and hero.state!=hero.M.ROLL
 	hint = ""
 	if run.loot.near:
-		hint = "E   Сундук  ·  Защитить материалы"
+		hint = run.world.get_parent().preferences.key_label("interact")+"   Сундук  ·  Защитить материалы"
 	elif p.distance_to(NORTH)<40:
-		hint = "E   "+next_title()
+		hint = run.world.get_parent().preferences.key_label("interact")+"   "+next_title()
 		if pressed:
 			_advance(false)
 	elif p.distance_to(SOUTH)<39:
-		hint = "E   В поселение с добычей"
+		hint = run.world.get_parent().preferences.key_label("interact")+"   В поселение с добычей"
 		if pressed:
 			run.loot.gather_all()
 			bag.settle(false)
 			run.world.checkpoint.emit()
 			run.world._transfer(true)
 	elif run.wave==2 and not secret and p.distance_to(passage)<45:
-		hint = "E   За огоньком"
+		hint = run.world.get_parent().preferences.key_label("interact")+"   За огоньком"
 		if pressed:
 			_advance(true)
 	elif run.wave==1 and not thicket and p.distance_to(TRADE)<42:
-		hint = "E   Чаща  ·  Бой за души"
+		hint = run.world.get_parent().preferences.key_label("interact")+"   Чаща  ·  Бой за души"
 		if pressed:
 			_advance(true)
 	elif run.wave==1 and not thicket and event!=2 and not used and p.distance_to(SHRINE)<41:
-		hint = "E   "+EVENTS[event]
+		hint = run.world.get_parent().preferences.key_label("interact")+"   "+EVENTS[event]
 		if pressed:
 			used = true
 			if event==0:
@@ -172,7 +172,7 @@ func _interact() -> void:
 				bag.collect("leather",4)
 			run.field.effects.wave(position+SHRINE,38,GREEN)
 	elif run.wave==2 and not bought and p.distance_to(TRADE)<42:
-		hint = "E   Эликсир · 12 зол." if bag.gold>=12 else "Нужно 12 зол."
+		hint = run.world.get_parent().preferences.key_label("interact")+"   Эликсир · 12 зол." if bag.gold>=12 else "Нужно 12 зол."
 		if pressed and bag.gold>=12:
 			bought = true
 			bag.gold -= 12

@@ -23,13 +23,45 @@ const COMMANDS := {
 	"spell_0":"Умение I","spell_1":"Умение II","spell_2":"Умение III","spell_3":"Умение IV",
 	"quick_0":"Быстрый слот 1","quick_1":"Быстрый слот 2","quick_2":"Быстрый слот 3","quick_3":"Быстрый слот 4",
 	"interact":"Разговор, ворота и сундук","inventory":"Рюкзак","growth":"Герой и оружие","skills":"Дерево навыков",
-	"settlement":"Карта поселения","contracts":"Журнал заданий","chat":"Чат","pause":"Пауза"
+	"settlement":"Карта поселения","contracts":"Журнал заданий","chat":"Чат","pause":"Пауза",
+	"menu_UP":"Меню · Вверх",
+	"menu_DOWN":"Меню · Вниз",
+	"menu_LEFT":"Меню · Влево",
+	"menu_RIGHT":"Меню · Вправо",
+	"menu_ENTER":"Меню · Подтвердить",
+	"menu_SPACE":"Меню · Действие / воспроизведение",
+	"menu_Q":"Меню · Предыдущий раздел",
+	"menu_E":"Меню · Следующий раздел",
+	"menu_B":"Рюкзак · Кузница",
+	"menu_V":"Меню · Примерочная",
+	"menu_L":"Меню · Фильтр добычи",
+	"menu_DELETE":"Меню · Разобрать / отпустить",
+	"menu_G":"Меню · Надеть лучшее",
+	"menu_R":"Меню · Обновить / сбросить",
+	"menu_H":"Меню · Зал странников",
+	"menu_A":"Меню · Предыдущая поза",
+	"menu_D":"Меню · Следующая поза",
+	"menu_COMMA":"Меню · Предыдущий кадр",
+	"menu_PERIOD":"Меню · Следующий кадр",
+	"menu_1":"Герой · Вкладка 1",
+	"menu_2":"Герой · Вкладка 2",
+	"menu_3":"Герой · Вкладка 3",
+	"menu_4":"Меню · Назначить в слот 4",
+	"menu_5":"Меню · Назначить в слот 5",
+	"menu_6":"Меню · Назначить в слот 6",
+	"menu_draft_1":"Дары · Выбрать первый",
+	"menu_draft_2":"Дары · Выбрать второй",
+	"menu_draft_3":"Дары · Выбрать третий",
+	"menu_draft_R":"Дары · Обновить",
+	"menu_draft_B":"Дары · Исключить",
+	"menu_bag_3":"Рюкзак · Назначить в слот 3",
+	"menu_fit_R":"Примерочная · Вернуть исходный"
 }
-const EDITABLE := 24
+const MENU := [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_ENTER,KEY_SPACE,KEY_Q,KEY_E,KEY_B,KEY_V,KEY_L,KEY_DELETE,KEY_G,KEY_R,KEY_H,KEY_A,KEY_D,KEY_COMMA,KEY_PERIOD,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_1,KEY_2,KEY_3,KEY_R,KEY_B,KEY_3,KEY_R]
+const WORLD_COUNT := 32
+const EXTRA_MOUSE := {-3:"СКМ",-8:"Мышь 4",-9:"Мышь 5"}
 const MOUSE := {"strike":"ЛКМ","special":"ПКМ"}
-const FIXED := {"interact":"E","inventory":"Tab","growth":"P","skills":"K","settlement":"M","contracts":"J","chat":"Enter","pause":"Esc"}
 const ARROWS := {"move_up":"↑","move_down":"↓","move_left":"←","move_right":"→"}
-const LOCKED := [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_TAB,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_E,KEY_P,KEY_K,KEY_M,KEY_J,KEY_ALT,KEY_META,KEY_F4]
 const DETAILS := [
 	"Все звуки игры","Музыка во время боя с боссом","Удары, заклинания и звуки меню",
 	"Оконный или полноэкранный режим","Синхронизация кадров с частотой монитора",
@@ -67,12 +99,14 @@ func setup(parent: Node) -> void:
 	arena.sound.menu.bus = EFFECTS
 	game.world.player.combat.forms.voice.bus = EFFECTS
 	game.world.run.music.bus = MUSIC
-	for action in COMMANDS.keys().slice(0,EDITABLE):
+	for action in COMMANDS.keys().slice(0,WORLD_COUNT):
 		keys[action] = 0
 		for e in InputMap.action_get_events(action):
 			if e is InputEventKey and not e.physical_keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
 				keys[action] = int(e.physical_keycode)
 				break
+	for i in MENU.size():
+		keys[COMMANDS.keys()[WORLD_COUNT+i]] = MENU[i]
 	if initial_keys.is_empty():
 		initial_keys = keys.duplicate()
 	if not get_tree().get_script():
@@ -82,32 +116,78 @@ func setup(parent: Node) -> void:
 		options[3] = int(get_window().mode==Window.MODE_FULLSCREEN)
 
 func _key_name(code: int) -> String:
+	if code in EXTRA_MOUSE:
+		return EXTRA_MOUSE[code]
+	if code==KEY_ESCAPE:
+		return "Esc"
 	if code==0:
 		return ""
+	if code==KEY_DELETE:
+		return "Del"
 	if code==KEY_SPACE:
 		return "Пробел"
 	return OS.get_keycode_string(code)
 
 func key_label(action: String) -> String:
-	if action in FIXED:
-		return FIXED[action]
 	var code: int = keys.get(action,0)
 	return _key_name(code) if code else MOUSE.get(action,"")
 
+# Translate panel commands locally. Never rewrite a text field or gameplay input.
+func menu_context(action: String) -> String:
+	var parts := action.split("_")
+	return parts[1] if parts.size()==3 else ""
+
+func panel_event(event: InputEvent, context := "") -> InputEvent:
+	var code := 0
+	if event is InputEventKey:
+		code = event.physical_keycode
+	elif event is InputEventMouseButton and -event.button_index in EXTRA_MOUSE:
+		code = -event.button_index
+	else:
+		return event
+	for i in MENU.size():
+		var action: String = COMMANDS.keys()[WORLD_COUNT+i]
+		var scope := menu_context(action)
+		if scope!="" and scope!=context:
+			continue
+		if scope=="" and keys.has("menu_"+context+"_"+action.trim_prefix("menu_")):
+			continue
+		if keys[action]==code:
+			if MENU[i]==code:
+				return event
+			var mapped := InputEventKey.new()
+			mapped.keycode = MENU[i]
+			mapped.physical_keycode = MENU[i]
+			mapped.pressed = event.is_pressed()
+			mapped.echo = event.is_echo()
+			return mapped
+	if code in MENU:
+		return InputEventKey.new()
+	return event
+
 func _bind(action: String, code: int) -> void:
+	if action.begins_with("menu_"):
+		keys[action] = code
+		return
 	if keys[action]==code:
 		return
 	for e in InputMap.action_get_events(action):
 		if e is InputEventKey and e.physical_keycode==keys[action]:
 			InputMap.action_erase_event(action,e)
-	if code:
+		elif e is InputEventMouseButton and -e.button_index==keys[action]:
+			InputMap.action_erase_event(action,e)
+	if code in EXTRA_MOUSE:
+		var mouse := InputEventMouseButton.new()
+		mouse.button_index = -code
+		InputMap.action_add_event(action,mouse)
+	elif code:
 		var e := InputEventKey.new()
 		e.physical_keycode = code
 		InputMap.action_add_event(action,e)
 	keys[action] = code
 
 func _allowed(code: int) -> bool:
-	return code not in LOCKED and ((code>=KEY_A and code<=KEY_Z) or (code>=KEY_0 and code<=KEY_9) or (code>=KEY_F1 and code<=KEY_F12) or code in [KEY_SPACE,KEY_SHIFT,KEY_CTRL,KEY_COMMA,KEY_PERIOD,KEY_SLASH,KEY_MINUS,KEY_EQUAL])
+	return code in EXTRA_MOUSE or code in [KEY_ESCAPE,KEY_ENTER,KEY_TAB,KEY_DELETE,KEY_BACKSPACE,KEY_HOME,KEY_END,KEY_PAGEUP,KEY_PAGEDOWN,KEY_INSERT,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN] or ((code>=KEY_A and code<=KEY_Z) or (code>=KEY_0 and code<=KEY_9) or (code>=KEY_F1 and code<=KEY_F12) or code in [KEY_SPACE,KEY_SHIFT,KEY_CTRL,KEY_COMMA,KEY_PERIOD,KEY_SLASH,KEY_MINUS,KEY_EQUAL])
 
 func load_settings() -> bool:
 	if not path or not FileAccess.file_exists(path):
@@ -128,18 +208,20 @@ func load_settings() -> bool:
 			return false
 		values[i] = int(v)
 	var fresh := initial_keys.duplicate()
-	var seen := {}
 	for action in fresh:
-		var code = data["keys"].get(action,0)
-		if not code is float or code<0 or code>KEY_SPECIAL+65535 or int(code)!=code:
+		var code = data["keys"].get(action,float(initial_keys[action]) if COMMANDS.keys().find(action)>=24 else null)
+		if not code is float or code< -9 or code>KEY_SPECIAL+65535 or int(code)!=code:
 			return false
 		if not code and action in MOUSE:
 			fresh[action] = 0
 			continue
-		if not _allowed(int(code)) or seen.has(int(code)):
+		if not _allowed(int(code)) or (code==KEY_ESCAPE and action!="pause"):
 			return false
-		seen[int(code)] = true
+
 		fresh[action] = int(code)
+	for action in fresh:
+		if fresh[action] and conflict(fresh,action,fresh[action])!="":
+			return false
 	for action in fresh:
 		_bind(action,fresh[action])
 	options = values
@@ -219,9 +301,7 @@ func _choose(step: int) -> void:
 	note = ""
 	confirm_reset = false
 	if tab==1:
-		capturing = selected<EDITABLE
-		if not capturing:
-			note = "Клавиши меню и взаимодействия закреплены"
+		capturing = true
 	else:
 		if selected<3:
 			options[selected] = clampi(options[selected]+step,0,10)
@@ -233,6 +313,27 @@ func _choose(step: int) -> void:
 		_changed()
 	queue_redraw()
 
+func conflict(layout: Dictionary, action: String, code: int) -> String:
+	var local := action.begins_with("menu_")
+	if not local and code in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+		return "move_up"
+	for other in layout:
+		if other==action or layout[other]!=code:
+			continue
+		if local==other.begins_with("menu_"):
+			if local:
+				var a := menu_context(action)
+				var b := menu_context(other)
+				if a and b and a!=b:
+					continue
+				if a!=b and action.get_slice("_",2 if a else 1)==other.get_slice("_",2 if b else 1):
+					continue
+			return other
+		var global: String = other if local else action
+		if global in ["inventory","growth","skills","settlement","contracts","pause"]:
+			return other
+	return ""
+
 func _capture(code: int) -> void:
 	var action: String = COMMANDS.keys()[selected]
 	if code==KEY_DELETE and action in MOUSE:
@@ -242,8 +343,8 @@ func _capture(code: int) -> void:
 		_changed()
 	elif not _allowed(code):
 		note = "Выберите свободную букву, цифру или функциональную клавишу"
-	elif code in keys.values() and keys[action]!=code:
-		note = "Уже назначено • "+COMMANDS[keys.find_key(code)]
+	elif conflict(keys,action,code)!="":
+		note = "Уже назначено • "+COMMANDS[conflict(keys,action,code)]
 	else:
 		_bind(action,code)
 		capturing = false
@@ -269,7 +370,11 @@ func _reset() -> void:
 	queue_redraw()
 
 func _move(delta: int) -> void:
-	selected = posmod(selected+delta,COMMANDS.size() if tab else ROWS)
+	if tab and absi(delta)==ROWS:
+		var page := posmod(selected/ROWS+signi(delta),ceili(COMMANDS.size()/float(ROWS)))
+		selected = mini(page*ROWS+selected%ROWS,COMMANDS.size()-1)
+	else:
+		selected = posmod(selected+delta,COMMANDS.size() if tab else ROWS)
 	confirm_reset = false
 	note = ""
 	queue_redraw()
@@ -286,7 +391,10 @@ func handle(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed:
 			_capture(event.physical_keycode)
 		elif event is InputEventMouseButton and event.pressed:
-			back()
+			if -event.button_index in EXTRA_MOUSE:
+				_capture(-event.button_index)
+			else:
+				back()
 		return
 	if event is InputEventMouse:
 		hover = event.position
@@ -294,7 +402,7 @@ func handle(event: InputEvent) -> void:
 		if event is InputEventMouseMotion:
 			if not confirm_reset:
 				for i in ROWS:
-					if row_rect(i).has_point(hover):
+					if row_rect(i).has_point(hover) and selected/ROWS*ROWS+i<COMMANDS.size():
 						selected = selected/ROWS*ROWS+i
 			return
 		if not event is InputEventMouseButton or not event.pressed:
@@ -314,7 +422,7 @@ func handle(event: InputEvent) -> void:
 						open(i)
 						return
 				for i in ROWS:
-					if row_rect(i).has_point(hover):
+					if row_rect(i).has_point(hover) and selected/ROWS*ROWS+i<COMMANDS.size():
 						selected = selected/ROWS*ROWS+i
 						_choose(-1 if hover.x<443 else 1)
 						return
@@ -362,6 +470,8 @@ func _draw() -> void:
 	var start := selected/ROWS*ROWS
 	for i in ROWS:
 		var index := start+i
+		if index>=COMMANDS.size():
+			break
 		var r := row_rect(i)
 		var y := int(r.position.y)+17
 		var hot := index==selected
@@ -380,7 +490,7 @@ func _draw() -> void:
 				key += "  /  "+ARROWS[action]
 			if capturing and hot:
 				key = "Новая клавиша…"
-			middle(key,447,y,12,DIM if index>=EDITABLE else (GOLD if capturing and hot else JADE),161)
+			middle(key,447,y,12,GOLD if capturing and hot else JADE,161)
 		else:
 			label(OPTIONS[i],124,y,12,GOLD if hot else CREAM)
 			middle("‹",372,y,14,GOLD if hot else DIM)
@@ -395,11 +505,11 @@ func _draw() -> void:
 	if warning:
 		msg = "Не удалось записать настройки"
 	elif not msg and capturing:
-		msg = "Нажмите клавишу   ·   Esc — отмена"
+		msg = "Клавиша / СКМ / М4 / М5   ·   Esc — отмена"
 		if COMMANDS.keys()[selected] in MOUSE:
 			msg += "   ·   Del — оставить мышь"
 	elif not msg and tab:
-		msg = "Выберите действие для переназначения" if start<EDITABLE else "В рюкзаке B — кузница, V — примерочная"
+		msg = "Выберите действие для переназначения" if start<WORLD_COUNT else "Клавиши меню действуют только в открытых окнах"
 	elif not msg:
 		msg = DETAILS[selected]
 	middle(msg,320,293,11,RED if warning or (capturing and note) else DIM,430)
@@ -408,4 +518,4 @@ func _draw() -> void:
 	if tab:
 		button("‹",PREV,PREV.has_point(hover))
 		button("›",NEXT,NEXT.has_point(hover))
-		middle("%d / %d"%[start/ROWS+1,COMMANDS.size()/ROWS],320,319,11,GOLD,60)
+		middle("%d / %d"%[start/ROWS+1,ceili(COMMANDS.size()/float(ROWS))],320,319,11,GOLD,60)

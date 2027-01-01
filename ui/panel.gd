@@ -33,3 +33,6 @@ func button(txt: String, rect: Rect2, hot: bool) -> void:
 	if hot:
 		for side in [-1,1]:
 			gem(c.x+side*(rect.size.x/2-3),c.y,4,GOLD)
+
+func shortcut(code: String) -> String:
+	return get_tree().current_scene.preferences.key_label("menu_"+code)

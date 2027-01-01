@@ -191,7 +191,7 @@ func tick(dt: float) -> void:
 		return
 	if camp:
 		queue_redraw()
-		hint = ("Запасы защищены" if saved_floor==depth else "Материалы под риском")+"   ·   E у метки"
+		hint = ("Запасы защищены" if saved_floor==depth else "Материалы под риском")+"   ·   "+run.world.get_parent().preferences.key_label("interact")+" у метки"
 		if run.delay>0 or not Input.is_action_just_pressed("interact"):
 			return
 		if p.distance_to(EXIT)<37:

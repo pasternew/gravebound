@@ -155,7 +155,7 @@ func tick(dt: float) -> void:
 	var player: Vector2 = run.field.hero.position
 	if not active:
 		if marker.distance_to(player)<36:
-			hint = "E   "+ACTIONS[kind]
+			hint = run.world.get_parent().preferences.key_label("interact")+"   "+ACTIONS[kind]
 			if Input.is_action_just_pressed("interact"):
 				_activate()
 		else:

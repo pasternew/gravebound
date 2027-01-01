@@ -250,7 +250,7 @@ func _draw() -> void:
 	frame(Rect2(216,52,156,287))
 	frame(Rect2(373,52,250,287))
 	label("КУЗНИЦА",26,37,17,GOLD)
-	label("Q / E   Сменить предмет",152,27,11,CREAM)
+	label(shortcut("Q")+" / "+shortcut("E")+"   Сменить предмет",152,27,11,CREAM)
 	label("Улучшения сохраняются после забега",152,43,10,DIM)
 	DB.icon(self,27,Vector2(385,31),24)
 	label(str(bag.gold),402,36,13,GOLD)

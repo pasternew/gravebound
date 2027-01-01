@@ -228,7 +228,7 @@ func _map() -> void:
 		_atlas()
 		return
 	label("Карта поселения",37,44,17,GOLD)
-	button("H   Зал странников",HALL,HALL.has_point(pointer))
+	button(shortcut("H")+"   Зал странников",HALL,HALL.has_point(pointer))
 	frame(Rect2(30,51,322,273))
 	draw_texture_rect(preload("res://art/haven.png"),Rect2(34,55,314,265),false,Color("c4b8c5"))
 	var player_pos: Vector2 = (Vector2(34,55)+(world.player.position-Vector2(1024,0))*0.49).round()

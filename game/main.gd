@@ -128,6 +128,12 @@ func play() -> void:
 		world.player.enabled = true
 
 func _input(event: InputEvent) -> void:
+	if choices.visible:
+		event = preferences.panel_event(event,"draft")
+	elif pack.visible:
+		event = preferences.panel_event(event,"fit" if pack.fitting.visible else "bag")
+	elif growth.visible or skills.visible or town_panel.visible or companions.visible or hall.visible or title.visible or (heroes.visible and not heroes.editor.has_focus()):
+		event = preferences.panel_event(event)
 	if companions.visible or hall.visible:
 		if companions.visible:
 			companions.handle(event)
@@ -182,6 +188,9 @@ func _process(_dt: float) -> void:
 			hud.paused = false
 		return
 	var pause := Input.is_action_just_pressed("pause")
+	# Printable shortcuts must not close chat or character creation while typing.
+	if journal.visible or (heroes.visible and heroes.editor.has_focus()):
+		pause = Input.is_action_just_pressed("ui_cancel") or (pause and (preferences.keys.pause>=KEY_SPECIAL or preferences.keys.pause<0))
 	var inventory := Input.is_action_just_pressed("inventory")
 	var chat := Input.is_action_just_pressed("chat")
 	var tree_key := Input.is_action_just_pressed("skills")
@@ -209,6 +218,9 @@ func _process(_dt: float) -> void:
 		if pause or map_key or jobs_key:
 			play()
 	elif journal.visible:
+		if preferences.keys.chat!=KEY_ENTER:
+			chat = journal.send_requested
+		journal.send_requested = false
 		if pause or (chat and journal.editor.text.strip_edges().is_empty()):
 			play()
 		elif chat:

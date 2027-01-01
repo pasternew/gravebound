@@ -68,7 +68,8 @@ func _draw() -> void:
 			title += "  II" if level==2 else "  III"
 		var font := ThemeDB.fallback_font
 		var width := ceili(font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x)
-		var extra := 17 if lit else 0
+		var key: String = court.get_parent().preferences.key_label("interact")
+		var extra := ceili(font.get_string_size(key,0,-1,11).x)+10 if lit else 0
 		var center := pos+Vector2(0,-54 if i>=5 else -67)
 		var screen := get_global_transform_with_canvas()*center
 		if not lit and (screen.y<58 or screen.y>335 or screen.x<55 or screen.x>585):
@@ -79,6 +80,6 @@ func _draw() -> void:
 		draw_rect(box,Color("291828") if lit else Color("171327e6"))
 		draw_line(box.position+Vector2(0,16),box.end-Vector2(0,1),tint if lit else tint.darkened(0.45))
 		if lit:
-			draw_rect(Rect2(origin+Vector2(2,1),Vector2(15,14)),Color("964b2a"))
-			draw_string(font,origin+Vector2(6,12),"E",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("fff0b0"))
+			draw_rect(Rect2(origin+Vector2(2,1),Vector2(extra-2,14)),Color("964b2a"))
+			draw_string(font,origin+Vector2(6,12),key,HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("fff0b0"))
 		draw_string(font,origin+Vector2(extra+6,12),title,HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("ffe7aa") if lit else Color("e4cfc5"))

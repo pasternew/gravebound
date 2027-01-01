@@ -427,8 +427,8 @@ func _draw() -> void:
 func _on_air_draw() -> void:
 	if near_shrine and player.vitals.health < player.vitals.max_health:
 		var at := shrine_at-Vector2(4,89)
-		$Air.draw_string_outline(ThemeDB.fallback_font,at,"E",HORIZONTAL_ALIGNMENT_LEFT,-1,12,4,Color("111020"))
-		$Air.draw_string(ThemeDB.fallback_font,at,"E",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("79ffce") if player.vitals.mana>=25 else Color("ef6658"))
+		$Air.draw_string_outline(ThemeDB.fallback_font,at,get_parent().preferences.key_label("interact"),HORIZONTAL_ALIGNMENT_LEFT,-1,12,4,Color("111020"))
+		$Air.draw_string(ThemeDB.fallback_font,at,get_parent().preferences.key_label("interact"),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("79ffce") if player.vitals.mana>=25 else Color("ef6658"))
 	if arena.effects.reduced or landscape.visible:
 		return
 	for i in ravens.size():

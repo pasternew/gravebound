@@ -100,11 +100,11 @@ func _draw() -> void:
 		_card(i,model.offers[i])
 	draw_set_transform(Vector2.ZERO)
 	if model.rerolls:
-		button("R   Обновить   ·   %d"%model.rerolls,REROLL,REROLL.has_point(mouse))
+		button(shortcut("draft_R")+"   Обновить   ·   %d"%model.rerolls,REROLL,REROLL.has_point(mouse))
 	else:
 		middle("Нет замен",219,325,11,DIM)
 	if model.bans:
-		button("B   Отмена" if removing else "B   Исключить   ·   %d"%model.bans,BAN,removing or BAN.has_point(mouse))
+		button(shortcut("draft_B")+"   Отмена" if removing else shortcut("draft_B")+"   Исключить   ·   %d"%model.bans,BAN,removing or BAN.has_point(mouse))
 	else:
 		middle("Нет исключений",420,325,11,DIM)
 
@@ -194,4 +194,4 @@ func _card(index: int,id: int) -> void:
 		middle("Эхо  ·  повтор через 0,38 с",cx,262,10,color if evolved else DIM,180)
 	bevel(Rect2(cx-85,268,170,19),8,edge.darkened(0.35) if hot else OXIDE)
 	bevel(Rect2(cx-83,269,166,17),7,Color("652732") if hot else INK)
-	middle("Исключить" if removing else "Взять   ·   %d"%(index+1),cx,282,11,edge if hot else CREAM)
+	middle("Исключить" if removing else "Взять   ·   "+shortcut("draft_"+str(index+1)),cx,282,11,edge if hot else CREAM)

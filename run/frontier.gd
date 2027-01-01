@@ -165,7 +165,7 @@ func _bell(p: Vector2) -> void:
 	if silenced:
 		return
 	var near := p.distance_to(marker)<36
-	hint = "E   Заглушить колокол" if near else "До звона   %d с"%ceili(9-clock)
+	hint = run.world.get_parent().preferences.key_label("interact")+"   Заглушить колокол" if near else "До звона   %d с"%ceili(9-clock)
 	if near and Input.is_action_just_pressed("interact"):
 		silenced = true
 		run.field.sound.play(&"gate")
