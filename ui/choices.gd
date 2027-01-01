@@ -1,4 +1,4 @@
-extends "res://ui/panel.gd"
+extends "res://ui/progression_art.gd"
 
 const Draft = preload("res://progression/draft.gd")
 const Boons = preload("res://progression/boons.gd")
@@ -108,6 +108,43 @@ func _draw() -> void:
 	else:
 		middle("Нет исключений",420,325,11,DIM)
 
+# Weather follows the elemental school. Rarity only affects the lettering and border.
+func _sky(cx: int, school: int, color: Color) -> void:
+	abbey(Rect2(cx-90,63,180,73),color,school,school in [3,9],school in [4,5])
+	for side in [-1,1]:
+		var edge: int = cx+side*90
+		match school:
+			0,1,8: # Embers, snow, or spores.
+				for i in 12:
+					var x: int = edge-side*(5+i*23%50)
+					var y := 129-(i*19)%(53 if school==1 else 31)
+					var fleck := Color(color,0.45+0.15*(i%4))
+					if school==8:
+						draw_circle(Vector2(x,y),2,Color(color,0.18))
+					draw_rect(Rect2(x,y,1,2 if school==0 else 1),fleck)
+			2: # Forked lightning.
+				var start := Vector2(edge-side*22,69)
+				draw_polyline([start,start+Vector2(5,9),start+Vector2(2,9),start+Vector2(11,20),
+					start+Vector2(9,21),start+Vector2(14,30)],color)
+				draw_line(start+Vector2(5,13),start+Vector2(-1,20),color)
+			3,9: # A flock crossing the eclipse.
+				for i in 3:
+					var p := Vector2(edge-side*(32+i*10),89+i*11%16)
+					draw_polyline([p+Vector2(-3,-1),p+Vector2(-1,-1),p+Vector2(0,1),p+Vector2(2,-1),p+Vector2(4,-1)],INK,2)
+			4,5:
+				for i in 3:
+					var x: int = edge-side*(9+i*17)
+					var y := 130+i*7%4
+					var h := 11-i*3
+					draw_rect(Rect2(x-1,y-h,3,h+3),INK)
+					draw_rect(Rect2(x-4,y-h+2,9,2),INK)
+					draw_rect(Rect2(x,y-h,1,2),color)
+			6,7:
+				for i in 6:
+					var x: int = edge-side*(15+i*17%38)
+					var y := 89+i*11%29
+					draw_rect(Rect2(x-6,y,12,1),Color(color,0.37))
+
 func _card(index: int,id: int) -> void:
 	var rect := _area(index)
 	var hot := index==focus
@@ -118,31 +155,28 @@ func _card(index: int,id: int) -> void:
 	var cx := roundi(rect.get_center().x)
 	var key: String = info[2].keys()[0]
 	var edge := (RED if removing else GOLD) if hot else tint.darkened(0.35)
-	frame(rect,edge,Color("141123").lerp(tint,0.12 if hot else 0.045))
-	for i in 4:
-		var x := rect.position.x+7 if i%2 else rect.end.x-7
-		var y := 61 if i<2 else 285
-		gem(x,y,4,edge)
-	middle(DB.RANKS[info[1]],cx,78,11,tint)
-	draw_circle(Vector2(cx,113),28,INK)
-	for r in 5:
-		draw_circle(Vector2(cx,113),31-r*5,Color(color,0.07))
-	draw_arc(Vector2(cx,113),26,0,TAU,36,color)
-	for k in 6:
-		var p := Vector2(cx,113)+Vector2.from_angle(k*TAU/6)*27
-		gem(p.x,p.y,2,color)
-	DB.icon(self,Boons.ICONS[key],Vector2(cx,113),42+glow.lift(index,6))
-	middle(info[0],cx,159,13,CREAM,180)
+	frame(rect,edge,VELVET.lerp(color,0.07 if hot else 0.015))
+	_sky(cx,school,color)
+	reliquary(Vector2(cx,109),28,color)
+	DB.icon(self,Boons.ICONS[key],Vector2(cx,109),42+glow.lift(index,6))
+	bevel(Rect2(cx-52,59,104,18),7,tint.darkened(0.45))
+	bevel(Rect2(cx-50,59,100,17),6,INK)
+	middle(DB.RANKS[info[1]],cx,72,11,tint)
+	middle(info[0],cx,156,14,CREAM,181)
+	draw_rect(Rect2(cx-78,167,156,1),Color(edge,0.43))
+	var n := model.rank(id)
 	for k in 3:
-		var n := model.rank(id)
-		var hue := JADE if k<n else (GOLD if n==k else TRIM)
-		gem(cx-13+13*k,170,4,hue)
-	var y := 185
+		var x := cx-14+14*k
+		gem(x,167,6,INK)
+		gem(x,167,5,JADE if k<n else (GOLD if n==k else OXIDE))
+		if k>n:
+			draw_rect(Rect2(x-1,166,2,2),INK)
+	var y: int = 185+(3-info[2].size())*7
 	for stat in info[2]:
-		label(Boons.LABELS[stat],cx-78,y,11,DIM)
-		label(Boons.value(stat,info[2][stat]),cx+25,y,11,JADE,53,HORIZONTAL_ALIGNMENT_RIGHT)
+		label(Boons.LABELS[stat],cx-78,y,12,CREAM)
+		label(Boons.value(stat,info[2][stat]),cx+25,y,12,JADE,53,HORIZONTAL_ALIGNMENT_RIGHT)
 		y += 14
-	draw_line(Vector2(cx-72,220),Vector2(cx+72,220),edge)
+	filigree(cx,219,79,edge)
 	var partner := id^1
 	var bond: Dictionary = model.bond(id)
 	var stat: String = bond.keys()[0]
@@ -151,11 +185,13 @@ func _card(index: int,id: int) -> void:
 	var caption: String = "Связь  ·  "+model.CARDS[partner][0]
 	if model.excluded.has(partner) and not active:
 		caption = "Пара исключена"
-	middle(caption,cx,236,10,JADE if active else DIM,181)
+	middle(caption,cx,234,10,JADE if active else DIM,181)
 	var boost: String = Boons.LABELS[stat]+" "+Boons.value(stat,bond[stat])
 	if school<10:
 		boost += "   ·   "+("Эволюция" if evolved else "II + I")
-	middle(boost,cx,251,11,GOLD if active else DIM,180)
+	middle(boost,cx,248,11,GOLD if active else DIM,180)
 	if school<10:
-		middle("Эхо  ·  повтор через 0,38 с",cx,268,10,color if evolved else DIM,180)
-	middle("Исключить" if removing else "Взять   ·   %d"%(index+1),cx,284,11,edge if hot else CREAM)
+		middle("Эхо  ·  повтор через 0,38 с",cx,262,10,color if evolved else DIM,180)
+	bevel(Rect2(cx-85,268,170,19),8,edge.darkened(0.35) if hot else OXIDE)
+	bevel(Rect2(cx-83,269,166,17),7,Color("652732") if hot else INK)
+	middle("Исключить" if removing else "Взять   ·   %d"%(index+1),cx,282,11,edge if hot else CREAM)

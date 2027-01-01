@@ -1,4 +1,4 @@
-extends "res://ui/panel.gd"
+extends "res://ui/progression_art.gd"
 
 const Forge = preload("res://items/tempering.gd")
 const DB = preload("res://items/catalog.gd")
@@ -209,6 +209,35 @@ func detail(state: Dictionary, weapon: bool) -> Array:
 		5: return [Forge.BRANCHES[choice],effect_text(Forge.EVOLUTIONS[choice]),["Особый • разлом брони","Особый • лезвие на орбите","Особый • кровавый круг"][choice]]
 	return []
 
+func _furnace(center: Vector2,radius: int) -> void:
+	var y := int(center.y+radius)
+	var fire := Color("f48a41")
+	for i in 10:
+		draw_rect(Rect2(27,y-68+i*6,178,6),INK.lerp(fire,0.025+i*i*0.006))
+	for side in [-1,1]:
+		var edge: int = 116+side*88
+		for i in 10:
+			var x: int = 116+side*(41+i*5)
+			var h := 9+i*i/2+(i*3)%8
+			draw_rect(Rect2(x-3,y-h,6,h),INK)
+			draw_rect(Rect2(x-2,y-h,4,1),BRASS)
+			if i%2:
+				draw_rect(Rect2(x-1,y-h+4,2,5),OXIDE)
+		for i in 3:
+			var x: int = edge-side*(11+i*11)
+			var h := 14+i*5
+			draw_rect(Rect2(x-3,y-h,7,h),BRASS)
+			draw_rect(Rect2(x-3,y-h,3,h),OXIDE)
+			draw_rect(Rect2(x-3,y-h,7,2),GOLD)
+			draw_rect(Rect2(x-1,y-h-4,2,4),INK)
+			draw_circle(Vector2(x,y-h-6),7,Color(fire,0.16))
+			gem(x,y-h-6,4,fire)
+			draw_rect(Rect2(x,y-h-13,1,8),CREAM)
+	draw_rect(Rect2(27,y-8,178,9),INK)
+	draw_rect(Rect2(27,y-4,178,1),TRIM)
+	draw_circle(center,radius+3,INK)
+	draw_circle(center,radius-4,Color("311925"))
+
 func _draw() -> void:
 	if not bag:
 		return
@@ -234,6 +263,7 @@ func _draw() -> void:
 	var size := 52 if dense else 64
 	var center := Vector2(116,132 if dense else 141)
 	var ring := 34 if dense else 43
+	_furnace(center,ring)
 	var t := clampf((1.15-flash)/0.55,0,1)
 	var animate: bool = t<1 and not bag.hero.combat.field.effects.reduced
 	if animate:
@@ -267,11 +297,9 @@ func _draw() -> void:
 	middle("Улучшения",294,74,13,GOLD)
 	for i in count():
 		button(SERVICE[i],action(i),i==op or i==hovering)
-		if i==op:
-			draw_line(action(i).position+Vector2(14,29),action(i).end-Vector2(14,5),GOLD)
 		if i==glow.index:
 			var line := action(i)
-			draw_line(line.position+Vector2(14,5),line.position+Vector2(14+glow.lift(i,112),5),CREAM)
+			draw_line(line.position+Vector2(14,29),line.position+Vector2(14+glow.lift(i,112),29),GOLD)
 	var lines := detail(state,kind>=0)
 	if options()>1:
 		button("‹",LEFT,LEFT.has_point(cursor))
@@ -279,7 +307,7 @@ func _draw() -> void:
 	middle(lines[0],500,87,15,GOLD,162)
 	middle(lines[1],500,118,11,JADE,230)
 	middle(lines[2],500,138,11,DIM,230)
-	draw_line(Vector2(394,151),Vector2(600,151),TRIM)
+	filigree(498,151,103)
 	if (op==0 and state.plus==(20 if kind>=0 else 10)) or (op==3 and rank==5):
 		middle("Достигнут предел",500,178,12,GOLD)
 		for i in 5:

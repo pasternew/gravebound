@@ -1,4 +1,4 @@
-extends "res://ui/panel.gd"
+extends "res://ui/progression_art.gd"
 
 const TreeModel = preload("res://progression/tree.gd")
 const Boons = preload("res://progression/boons.gd")
@@ -10,7 +10,15 @@ const BUY := Rect2(432,261,181,32)
 const RESET := Rect2(432,300,181,32)
 const OFF := Color("242038")
 const THREAD := Color("493849")
-const GLOW := Color("302941")
+# A distinct seal for the six talents that change combat behaviour.
+const SEALS := [
+	["#...........#","##.........##",".##.......##.",".+##.....##+.","..+##...##+..","...+##.##+...","....+###+....","..#..+#+..#..","...#.##.##...","...##...##...","..#+.#.#.+#..",".#+.......+#.","#...........#"],
+	["......#......",".....##......",".....#+#.....","...#.#+##....","..##.#+.##...","..#####..##..",".##++###.##..",".#+..+#++##..",".#+..##..+#..",".##.##...+#..","..###+..##...","...+####+....",".....++......"],
+	["......#......","....##+##....","...#+...+#...","..#+.....+#..",".#+.......+#.",".#.##...##.#.",".+..+#.#+..+.",".+.#.....#.+.","...+##.##....","..+..+#+..+..",".#..#.+.#..#.","....+...+....",".....+.+....."],
+	["......#......",".....###.....","....#####....","...#..#..#...","#.....#.....#","###...#...###","####..#..####",".#.+..#..+.#.","..#...#...#..","...#..#..#...","....#.#.#....",".....###.....","......#......"],
+	["......#......","#..#.###.#..#","##.#.#+#.#.##",".###+###++++.",".+###+.+###+.","..+#######+..","..#+.....+#..","..#.##.##.#..","..+..#.#..+..","...##.+.##...","....#+.+#....","....+.#.+....","......+......"],
+	["......#......","...###+###...","###+..#..+###","#+....#....+#","#+..#####..+#",".#...+#....#.",".#+...#...+#.",".#+...#...+#.","..#+..#..+#..","...#+.#.+#...","....#+.+#....",".....#+#.....","......#......"],
+]
 signal closed
 var hero: Node
 var model: TreeModel
@@ -142,78 +150,126 @@ func _draw() -> void:
 			gem(tab.position.x+50,tab.end.y,4,color)
 	frame(Rect2(16,79,398,263),THREAD,INK)
 	frame(Rect2(416,79,208,263),TRIM,Color("181426"))
-	for j in 182:
-		var p := Vector2(25+j*223%374,89+(j*79+j*j)%245)
-		draw_rect(Rect2(p,Vector2.ONE),Color(tint,0.12+(j%8)*0.051))
+	for i in 6:
+		var x := 59+i*62
+		bevel(Rect2(x-24,85,48,249),13,INK.lerp(tint,0.04))
+		draw_rect(Rect2(x-1,91,2,237),Color(tint,0.05))
+	for y in [210,296]:
+		for side in [-1,1]:
+			var x := 31 if side<0 else 399
+			gem(x,y,5,BRASS)
+			draw_rect(Rect2(x-1,y-8,2,17),BRASS)
+			gem(x,y,3,tint)
 	var focus := hover if hover>=0 else selected
+	# Paint the complete ancestry last so crossings never obscure the chosen path.
+	var lineage := {focus:true}
+	for i in range(focus%36,-1,-1):
+		var id := school*36+i
+		if id in lineage:
+			for parent in model.needs(id):
+				lineage[parent] = true
+	for active in [false,true]:
+		for i in 36:
+			var id := school*36+i
+			if (id in lineage)==active:
+				_links(id,active,tint)
 	for i in 36:
-		var id := 36*school+i
-		for parent in model.needs(id):
-			var color := THREAD
-			if model.learned.has(parent):
-				color = tint if model.learned.has(id) else tint.darkened(0.45)
-			if id==focus:
-				color = JADE if model.learned.has(parent) else RED
-			var a := _center(parent%36)
-			var b := _center(i)
-			draw_line(a,b,INK,4)
-			draw_line(a,b,color,2)
-			if id==focus:
-				gem(lerpf(a.x,b.x,0.60),lerpf(a.y,b.y,0.60),3,color)
-	for i in 36:
-		var id := 36*school+i
-		var p := _center(i)
-		var learned := model.learned.has(id)
-		var lit := learned or model.can_learn(id)
-		var item: Array = model.NODES[id]
-		var color := tint if lit else Color("524557")
-		var radius := 17 if i>=30 else 15
-		if id==focus or learned:
-			draw_circle(p,radius+4,Color(color,0.23))
-		draw_circle(p,radius+2,INK)
-		draw_circle(p,radius,color)
-		draw_circle(p,radius-(2 if learned else 1),color.darkened(0.66) if learned else OFF)
-		if i>=18:
-			for side in [-1,1]:
-				gem(p.x+side*radius,p.y,3,color)
-				if i>=30:
-					gem(p.x,p.y+side*radius,3,color)
-		var key: String = item[1].keys()[0]
-		DB.icon(self,Boons.ICONS[key],p,26+glow.lift(id),Color.WHITE if lit or id==focus else Color("87798b"))
-		if learned:
-			gem(p.x+10,p.y+10,4,JADE)
-		if id==focus:
-			for k in 4:
-				var phase := k*PI/2+(1.0-glow.amount)*0.46
-				draw_arc(p,radius+3,phase+0.25,phase+1.32,8,CREAM,2)
+		var id := school*36+i
+		_socket(id,id==focus,tint,id in lineage)
 	_details(focus,tint)
+
+func _links(id: int,active: bool,tint: Color) -> void:
+	for parent in model.needs(id):
+		var color := THREAD
+		if model.learned.has(parent):
+			color = tint if model.learned.has(id) else tint.darkened(0.4)
+		if active:
+			color = JADE if model.learned.has(parent) else RED
+		var a := _center(parent%36)
+		var b := _center(id%36)
+		draw_line(a,b,INK,5)
+		draw_line(a,b,color.darkened(0.36),3)
+		draw_line(a,b,color)
+		if active and absf(a.x-b.x)>10:
+			var p := a.lerp(b,0.66).round()
+			gem(p.x,p.y,3,color)
+
+func _talent_icon(id: int, p: Vector2, size: int, lit: bool) -> void:
+	var light := Color.WHITE if lit else Color("9f91a7")
+	if id not in model.TRIGGERS:
+		var key: String = model.NODES[id][1].keys()[0]
+		DB.icon(self,Boons.ICONS[key],p,size,light)
+		return
+	var hue := Color(TINTS[school])
+	for row in 13:
+		for col in 13:
+			var ch: String = SEALS[school][row][col]
+			if ch!=".":
+				var color := hue.darkened(0.36) if ch=="+" else hue.lerp(CREAM,1.0-row/13.0)
+				draw_rect(Rect2(p+Vector2(col*2-13,row*2-13),Vector2(2,2)),color*light)
+
+func _socket(id: int,hot: bool,tint: Color,on_path: bool) -> void:
+	var i := id%36
+	var p := _center(i)
+	var learned := model.learned.has(id)
+	var lit := learned or model.can_learn(id)
+	var color := (JADE if learned else tint) if lit else Color("57465d")
+	var fill := INK.lerp(tint,0.24 if learned else 0.10) if lit else OFF
+	if on_path:
+		draw_circle(p,20,Color(color,0.23))
+	if i<18:
+		draw_circle(p,16,INK)
+		draw_circle(p,15,color)
+		draw_circle(p,14,fill)
+	else:
+		var key := i>=30
+		var r := Rect2(p-Vector2(16,16),Vector2(32,32))
+		var cut := 10 if key else 5
+		bevel(r.grow(1),cut+1,INK)
+		bevel(r,cut,color)
+		bevel(r.grow(-2),cut-1,fill)
+		for side in [-1,1]:
+			gem(p.x+side*16,p.y,4 if key else 2,color)
+			if key:
+				gem(p.x,p.y+side*16,4,color)
+	_talent_icon(id,p,26+glow.lift(id),lit or hot)
+	if learned:
+		var mark := p+Vector2(11,11)
+		gem(mark.x,mark.y,7,INK)
+		draw_polyline([mark+Vector2(-3,-1),mark+Vector2(-1,2),mark+Vector2(3,-3)],JADE,2)
+	if hot:
+		for sx in [-1,1]:
+			for sy in [-1,1]:
+				var corner := p+Vector2(sx,sy)*(20-glow.lift(id,3))
+				draw_line(corner,corner-Vector2(sx*7,0),GOLD,2)
+				draw_line(corner,corner-Vector2(0,sy*7),GOLD,2)
 
 func _details(id: int,tint: Color) -> void:
 	var node: Array = model.NODES[id]
-	var key: String = node[1].keys()[0]
 	var tier := "Ключевой" if id%36>=30 else ("Продвинутый" if id%36>=18 else "Обычный")
-	DB.icon(self,Boons.ICONS[key],Vector2(445,103),34)
-	label(tier,466,107,11,tint)
-	label("%d очк."%model.price(id),565,107,11,GOLD)
-	middle(node[0],521,136,13,CREAM,188)
-	var y := 156
+	abbey(Rect2(423,86,194,53),tint,school)
+	reliquary(Vector2(520,111),21,tint)
+	_talent_icon(id,Vector2(520,111),34,true)
+	middle(node[0],520,153,13,CREAM,188)
+	middle("%s   ·   %d очк."%[tier,model.price(id)],520,167,10,tint,188)
+	var y := 182
 	for stat in node[1]:
 		label(Boons.LABELS[stat],434,y,11,DIM)
 		label(Boons.value(stat,node[1][stat]),560,y,11,JADE,47,HORIZONTAL_ALIGNMENT_RIGHT)
-		y += 15
+		y += 13
 	if node.size()==3:
 		var rule: Array = node[2]
-		middle("За каждые %d из дерева"%rule[1],521,172,10,GOLD,188)
-		middle("%s  →  %s  %s"%[Boons.LABELS[rule[0]],Boons.LABELS[rule[2]],Boons.value(rule[2],rule[3])],521,187,10,JADE,190)
-	draw_line(Vector2(438,196),Vector2(602,196),THREAD)
+		middle("За каждые %d из дерева"%rule[1],521,195,10,GOLD,188)
+		middle("%s  →  %s  %s"%[Boons.LABELS[rule[0]],Boons.LABELS[rule[2]],Boons.value(rule[2],rule[3])],521,208,10,JADE,190)
+	filigree(520,214,84,tint)
 	var parents := model.needs(id)
 	if parents.is_empty():
-		middle("Начальный узел",521,230,12,DIM)
+		middle("Начальный узел",521,242,12,DIM)
 	else:
-		middle(model.TRIGGERS.get(id,"Зависимости"),521,212,10,GOLD if id in model.TRIGGERS else DIM,191)
+		middle(model.TRIGGERS.get(id,"Зависимости"),521,229,10,GOLD if id in model.TRIGGERS else DIM,191)
 		for j in parents.size():
 			var parent := parents[j]
-			middle(model.NODES[parent][0],521,229+j*15,11,JADE if model.learned.has(parent) else RED,184)
+			middle(model.NODES[parent][0],521,243+j*13,11,JADE if model.learned.has(parent) else RED,184)
 	var status := "Изучено" if model.learned.has(id) else "Изучить"
 	if not model.learned.has(id) and not model.can_learn(id):
 		status = "Мало очков" if model.available()<model.price(id) else "Заблокировано"
