@@ -112,10 +112,10 @@ func veil(i: int, arrival: bool) -> void:
 		p.dot(x,h-rise-1,fire)
 
 func revenant(bank: int, i: int) -> void:
-	# The original skeleton's blow peaks on frames 3-4. Start there on contact.
+	# The skeleton now connects on the first attack frame.
 	var f := 8+i if bank==2 else i
 	if bank==3:
-		f = 24+[3,4,5,5,6,6,7,7][i]
+		f = 24+i
 	var frame := source.get_region(Rect2i((f%24)*96+4,f/24*96+20,W,H))
 	var head := frame.get_used_rect().position.y
 	for y in range(head,Y+2):
