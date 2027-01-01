@@ -3,6 +3,9 @@ extends CharacterBody2D
 const Stats = preload("res://components/vitals.gd")
 const Hurtbox = preload("res://combat/hurtbox.gd")
 const Strike = preload("res://combat/strike.gd")
+const Dynasty = preload("res://run/dynasty.gd")
+var champion := -1
+var successor := -1
 const SHEET := preload("res://art/horde.png")
 const GROVE := preload("res://art/grove.png")
 enum Kind { BONE, HOUND, WARDEN, ARCHER, HEXER, KING }
@@ -109,9 +112,19 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool, variant
 	forest = director.forest
 	zone = director.zone
 	attack_plan = {}
-	aspect.visible = zone>=0 or (kind!=Kind.KING and (empowered or (variant>=0 and not minion)))
+	champion = Dynasty.champion(forest,zone,kind,variant) if empowered and kind!=Kind.KING and not minion else -1
+	successor = Dynasty.successor(Dynasty.region(forest,zone),director.world.chronicle.data.beasts) if kind==Kind.KING else -1
+	aspect.visible = zone>=0 or (kind!=Kind.KING and variant>=0 and not minion)
 	sprite.visible = not (zone>=0 and (kind==Kind.KING or (zone==1 and minion)))
+	sprite.vframes = 12
+	sprite.offset = Vector2(0,-32)
 	sprite.texture = GROVE if forest else SHEET
+	if champion>=0 or successor>=0:
+		aspect.visible = false
+		sprite.visible = true
+		sprite.texture = Dynasty.MAJOR if successor>=0 else Dynasty.MINI[champion/10]
+		sprite.vframes = 26 if successor>=0 else 20
+		sprite.offset.y = -40 if successor>=0 else -32
 	position = point
 	generation += 1
 	set_meta("incarnation",generation)
@@ -125,6 +138,15 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool, variant
 		if elite:
 			epithet += " "+Broods.ORDER[0][maxi(0,crest)]
 		pigment = Lords.GLOW[zone].lerp(pigment,0.43)
+	if successor>=0:
+		epithet = Dynasty.TITLES[successor]
+		pigment = Color.WHITE
+	elif champion>=0:
+		epithet = Dynasty.NAMES[champion]
+		if crest>=0:
+			var seals := ["Шипы","Ива","Корни","Лоза","Крапива"] if forest else ["Пепел","Туман","Цепи","Склеп","Плач"]
+			epithet += " · "+seals[crest%5]
+		pigment = Color.WHITE.lerp(pigment,0.18)
 	radius = [9,10,13,9,10,24][kind]
 	if elite:
 		radius += 2
@@ -160,7 +182,7 @@ func activate(which: int, point: Vector2, empowered: bool, minion: bool, variant
 	steer = Vector2.ZERO
 	aim = position.direction_to(field.hero.position)
 	sprite.flip_h = aim.x<0
-	sprite.scale = Vector2.ONE*(1.4 if mini_boss else (1.16 if elite else 1.0))
+	sprite.scale = Vector2.ONE
 	modulate = Color.WHITE
 	show()
 	_enter(State.RISE,1.05 if kind==Kind.KING else 0.51)
@@ -506,7 +528,8 @@ func _render() -> void:
 		State.SHIFT: tint = Color(1.7,1.0+sin(age*12)*0.33,0.6)
 	if row>=2:
 		frame_id = mini(7,int(t*8))
-	sprite.frame = kind*48+row*8+frame_id
+	var body := successor if successor>=0 else (champion%10 if champion>=0 else kind)
+	sprite.frame = body*48+row*8+frame_id
 	if flash>0 and not field.effects.reduced:
 		tint = Color(2.4,1.75,1.4,tint.a)
 	sprite.modulate = tint*pigment
@@ -550,6 +573,8 @@ func _draw() -> void:
 			draw_circle(Vector2(cos(age*8+i*2)*9,y-4+sin(age*8+i*2)*3),1.6,CYAN)
 
 func bar_height() -> int:
+	if champion>=0:
+		return 66
 	if forest:
 		return [43,36,52,48,46,85][kind]+(18 if elite and kind==Kind.WARDEN else (6 if elite else 0))
 	return HEIGHT[kind]+(5 if elite else 0)

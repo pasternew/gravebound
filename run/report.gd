@@ -40,7 +40,9 @@ func _draw() -> void:
 	if state==run.Stage.BOSS and is_instance_valid(run.boss):
 		var ratio: float = run.boss.vitals.health/run.boss.vitals.max_health
 		draw_rect(Rect2(204,5,232,26),Color("0d0a1aaa"))
-		var boss_title: String = run.Lords.boss_name(run.zone) if run.zone>=0 else ("Древень" if run.forest else "Король костей")
+		var boss_title: String = run.boss.epithet
+		if boss_title.is_empty():
+			boss_title = "Древень" if run.forest else "Король костей"
 		label(boss_title+"   ·   "+["I","II","III"][run.boss.phase],20,13,GOLD)
 		draw_rect(Rect2(204,24,232,11),INK)
 		draw_rect(Rect2(205,25,230,9),Color("b87950"),false)
@@ -73,11 +75,11 @@ func _draw() -> void:
 			if run.wave==3 and run.spawned==run.planned:
 				for enemy in run.field.units:
 					if enemy.elite and enemy.vitals.health>0:
-						var guardian: String = enemy.epithet if enemy.epithet else "Страж корней"
+						var guardian: String = enemy.epithet.get_slice(" · ",0) if enemy.epithet else "Страж корней"
 						label("%s   ·   %d / %d"%[guardian,ceili(enemy.vitals.health),enemy.vitals.max_health],39,11,GOLD)
 						break
 	elif state==run.Stage.BREAK:
-		var next := "Король костей" if run.wave==4 else "Волна %d / 4"%(run.wave+1)
+		var next := "Босс" if run.wave==4 else "Волна %d / 4"%(run.wave+1)
 		label(next+"   ·   "+str(ceili(run.delay)),28,14,GOLD)
 	elif state==run.Stage.WAVE:
 		draw_rect(Rect2(228,10,184,19),Color("0d0a1aaa"))

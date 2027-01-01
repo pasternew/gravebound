@@ -83,7 +83,8 @@ static func insignia(actor: Node, y: float) -> void:
 	var tint := Color(TINT[int(actor.forest)][crest])
 	# The underground guardian already has a persistent name and HP in the HUD.
 	if actor.elite and not (actor.forest and actor.director.wave==3):
-		var loc := Vector2(-60,y-21)
+		var title: String = actor.epithet.get_slice(" · ",0)
+		var loc := Vector2(-56,y-21)
 		var font := ThemeDB.fallback_font
-		actor.draw_string_outline(font,loc,actor.epithet,HORIZONTAL_ALIGNMENT_CENTER,120,10,3,ink)
-		actor.draw_string(font,loc,actor.epithet,HORIZONTAL_ALIGNMENT_CENTER,120,10,tint)
+		actor.draw_string_outline(font,loc,title,HORIZONTAL_ALIGNMENT_CENTER,112,9,3,ink)
+		actor.draw_string(font,loc,title,HORIZONTAL_ALIGNMENT_CENTER,112,9,tint)

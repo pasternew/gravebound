@@ -41,14 +41,15 @@ func run() -> void:
 	for i in 6:
 		var mob = run_state.spawn(i,center+Vector2(-204+i*76,-69),i==K.WARDEN)
 		mob.tick(1.1,run_state.bounds)
-		expect(mob.sprite.texture==Enemy.GROVE and mob.forest and mob.state==Enemy.State.SEEK,"forest skin "+str(i))
+		var expected := Enemy.Dynasty.MINI[1] if i==K.WARDEN else Enemy.GROVE
+		expect(mob.sprite.texture==expected and mob.forest and mob.state==Enemy.State.SEEK,"forest skin "+str(i))
 		enemies.append(mob)
 		for state in [Enemy.State.RISE,Enemy.State.WIND,Enemy.State.ATTACK,Enemy.State.FALL,Enemy.State.SEEK]:
 			mob._enter(state,1)
 			for n in 8:
 				mob.age = n/7.0
 				mob._render()
-				expect(mob.sprite.frame/48==i,"frame belongs to correct actor")
+				expect(mob.sprite.frame/48==(4 if i==K.WARDEN else i),"frame belongs to correct actor")
 	var king = enemies[K.KING]
 	run_state.boss = king
 	await ticks(2)

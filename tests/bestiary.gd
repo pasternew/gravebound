@@ -53,7 +53,7 @@ func run() -> void:
 			var a: Node = d.spawn(i,d.START+Vector2((i-2)*116,(row-1)*108+16),true,false,i)
 			a._enter(a.State.SEEK)
 			a._render()
-			expect(a.sprite.visible and a.aspect.visible,"elite after reuse")
+			expect(a.sprite.visible and not a.aspect.visible and a.sprite.texture==a.Dynasty.MINI[row] and a.sprite.frame/48==i*2+i%2,"elite after reuse")
 	await ticks(3)
 	await snap("bestiary_elite")
 	print("Bestiary ",checks," checks, ",failures," failures")
