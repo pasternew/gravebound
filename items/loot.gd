@@ -1,6 +1,7 @@
 extends Node2D
 
 const DB = preload("res://items/catalog.gd")
+const View = preload("res://items/loot_view.gd")
 # Thresholds per ten thousand equipment rolls, independent of the drop chance.
 const ODDS := [5000,8000,9400,9900,9990,10000]
 var run: Node
@@ -14,6 +15,8 @@ var chest := Vector2.ZERO
 var opened := false
 var near := false
 var time := 0.0
+var opened_at := 0.0
+var glints: Array[Dictionary] = []
 var dry := 0
 var rare := false
 var trophy := ""
@@ -37,6 +40,7 @@ func _ready() -> void:
 
 func reset() -> void:
 	ground.clear()
+	glints.clear()
 	chest = Vector2.ZERO
 	opened = false
 	near = false
@@ -95,8 +99,9 @@ func place_chest() -> void:
 
 func scatter(id: String, point: Vector2, amount := 1) -> void:
 	var area: Rect2 = run.bounds.grow(-13)
+	var source := point
 	point = (point+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(6,23)).clamp(area.position,area.end)
-	ground.append({"id":id,"pos":point,"age":0.0,"amount":amount})
+	ground.append({"id":id,"pos":point,"source":source,"age":0.0,"amount":amount})
 	queue_redraw()
 
 func drop(actor: Node) -> void:
@@ -152,17 +157,21 @@ func open() -> void:
 	if not chest or opened or not near:
 		return
 	opened = true
+	opened_at = time
 	if not run.forest and run.zone<0:
 		run.world.contracts.advance(run.world.contracts.Job.SEAL)
 	near = false
 	bag.settle(false)
 	run.world.checkpoint.emit()
 	var prize: String = DB.FOREST[mini(run.wave-1,2)] if run.forest else equipment(1,2)
+	var first := ground.size()
 	for id in [prize,"heal","elixir","gold"]:
 		scatter(id,chest,20 if id=="gold" else 1)
 	if bag.bonus("chest")>0:
 		scatter("leather" if run.forest else equipment(1,2),chest)
-	run.field.effects.wave(chest,60,run.field.GOLD)
+	# Fan out at the crest of the arc without changing any landing positions.
+	for i in range(first,ground.size()):
+		ground[i].fan = i-first
 	run.field.sound.play(&"level")
 	bag.notice.emit("Материалы защищены",2)
 
@@ -177,13 +186,14 @@ func grab(d: Dictionary) -> void:
 		run.world.contracts.advance(run.world.contracts.Job.ORE,d.amount)
 	var item: Resource = DB.ITEMS[d.id]
 	if item.slot>=0 and item.rarity>=2:
-		run.field.effects.wave(run.field.hero.position,30,DB.COLORS[item.rarity])
 		run.field.sound.play(&"parry",1.3)
 
 func gather_all() -> void:
 	for d in ground:
 		grab(d)
 	ground.clear()
+	glints.clear()
+	queue_redraw()
 
 func victory() -> void:
 	gather_all()
@@ -199,9 +209,12 @@ func victory() -> void:
 	queue_redraw()
 
 func tick(dt: float) -> void:
-	if ground.is_empty() and not chest:
+	if ground.is_empty() and not chest and glints.is_empty():
 		return
 	time += dt
+	var reduced: bool = run.field.effects.reduced
+	while not glints.is_empty() and (reduced or time-glints[0].start>=View.FLASH):
+		glints.pop_front()
 	var hero: Vector2 = run.field.hero.position
 	near = chest!=Vector2.ZERO and not opened and hero.distance_to(chest)<=48
 	if near and Input.is_action_just_pressed("interact"):
@@ -214,28 +227,28 @@ func tick(dt: float) -> void:
 		var distance := hero.distance_to(d.pos)
 		if distance<16:
 			grab(d)
+			if not reduced and glints.size()<8:
+				glints.append({"pos":d.pos,"tint":View.tint(d),"start":time})
 			ground.remove_at(i)
 		elif distance<=63+run.field.hero.bonus("radius"):
+			if not d.has("flight"):
+				d.flight = distance
 			d.pos = d.pos.move_toward(hero,dt*300)
+		else:
+			d.erase("flight")
 	queue_redraw()
 
 func _draw() -> void:
+	var reduced: bool = run.field.effects.reduced
 	if chest:
-		DB.icon(self,29 if opened else 28,chest-Vector2(0,12))
+		View.coffer(self,chest,run.forest,opened,time,time-opened_at,reduced)
 		if near and not run.forest:
-			var at := chest-Vector2(31,39)
+			var at := chest-Vector2(31,37)
 			draw_string_outline(ThemeDB.fallback_font,at,"E   Сундук",0,-1,11,4,Color("14101d"))
 			draw_string(ThemeDB.fallback_font,at,"E   Сундук",0,-1,11,Color("ffdf91"))
-		elif not opened:
-			for i in 7:
-				draw_rect(Rect2(chest+Vector2(i*17%29-14,-19-fposmod(time*18+i*9,22)),Vector2(2,2)),Color("ffcb58"))
+	var hero: Vector2 = run.field.hero.position
 	for d in ground:
-		var item: Resource = DB.ITEMS[d.id]
-		var point: Vector2 = d.pos.round()
-		var tint: Color = DB.COLORS[item.rarity]
-		var lift := sin(minf(1,d.age/0.24)*PI)*16+sin(d.age*4)*1.5
-		draw_circle(point,6,Color("120f2488"))
-		if item.slot>=0:
-			draw_line(point,point-Vector2(0,31),Color(tint,0.42),3)
-			draw_arc(point,7,0,TAU,16,tint)
-		DB.icon(self,item.icon,point-Vector2(0,9+lift),22 if item.slot>=0 else 16)
+		View.pickup(self,d,hero,reduced or ground.size()>60)
+	if not reduced:
+		for spark in glints:
+			View.collect(self,spark,hero,time)
