@@ -1,5 +1,6 @@
 extends Node2D
 
+const Art = preload("res://world/threshold.gd")
 const DB = preload("res://items/catalog.gd")
 const GREEN := Color("78f5bd")
 const GOLD := Color("ffce79")
@@ -215,36 +216,31 @@ func _caption(p: Vector2, text: String, tint: Color) -> void:
 	draw_string_outline(font,at,text,0,-1,11,4,INK)
 	draw_string(font,at,text,0,-1,11,tint)
 
-func _seal(p: Vector2, tint: Color, direction: int) -> void:
+func _way(p: Vector2, theme: int) -> void:
+	Art.way(self,p,theme,Art.frame(clock,run.field.effects.reduced))
+
+func _altar(p: Vector2, tint: Color) -> void:
 	draw_circle(p,21,Color("100f20aa"))
 	draw_arc(p,20,0,TAU,32,tint,1)
 	for i in 8:
-		var a := clock*0.4+i*PI/4
+		var a := (0.0 if run.field.effects.reduced else clock*0.4)+i*PI/4
 		var v := Vector2.from_angle(a)
 		draw_line(p+v*16,p+v*21,tint,2)
-	for j in 2:
-		var q := p+Vector2(0,direction*(3-j*7)+roundf(sin(clock*4)*2))
-		draw_polyline([q+Vector2(-7,0),q+Vector2(0,6*direction),q+Vector2(7,0)],tint,3)
 
 func _draw() -> void:
 	if not run.forest:
 		return
-	if not run.field.effects.reduced:
-		var tint := GOLD if run.wave in [0,1,4] else GREEN
-		for i in 48:
-			var q := Vector2(i*113%690-345+sin(clock+i)*7,158-fposmod(i*43+clock*11,325))
-			draw_rect(Rect2(q.round(),Vector2(2,1)),Color(tint,0.42+sin(clock*2+i)*0.38))
 	if rest:
-		_seal(NORTH,GREEN,-1)
-		_seal(SOUTH,GOLD,1)
-		_caption(NORTH+Vector2(0,36),next_title(),GREEN)
+		_way(NORTH+Vector2(0,13),Art.Way.FORWARD)
+		_way(SOUTH,Art.Way.HOME)
+		_caption(NORTH+Vector2(0,45),next_title(),GREEN)
 		_caption(SOUTH-Vector2(0,27),"В поселение",GOLD)
 		if run.wave==1 and not thicket:
-			_seal(TRADE,RED,1)
+			_altar(TRADE,RED)
 			DB.icon(self,DB.ITEMS.soul.icon,TRADE,24)
 			_caption(TRADE-Vector2(0,28),"Глухая чаща",RED)
 		if run.wave==1 and not thicket and event!=2 and not used:
-			_seal(SHRINE,BLUE,-1)
+			_altar(SHRINE,BLUE)
 			DB.icon(self,DB.ITEMS["blue" if event==0 else "gold"].icon,SHRINE,24)
 			_caption(SHRINE-Vector2(0,28),EVENTS[event],BLUE)
 		if run.wave==2:
@@ -255,10 +251,7 @@ func _draw() -> void:
 				draw_texture_rect_region(tex,Rect2(TRADE-size*0.5-Vector2(0,29),size),Rect2(size*Vector2(4,frame),size))
 				_caption(TRADE+Vector2(0,17),"Торговец",GOLD)
 			if not secret:
-				for i in 18:
-					var v := Vector2.from_angle(i*2.4+clock)*((i%5)*3+2)
-					draw_rect(Rect2((passage+v-Vector2(0,fposmod(clock*18+i*5,30))).round(),Vector2(2,2)),BLUE)
-				draw_circle(passage,15,Color("64dcff33"))
+				_way(passage,Art.Way.HIDDEN)
 		return
 	for p in traps:
 		draw_circle(p,26,Color("1e102766"))

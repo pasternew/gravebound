@@ -1,6 +1,8 @@
 extends Node2D
 
-const DB = preload("res://items/catalog.gd")
+const Art = preload("res://world/threshold.gd")
+const LootView = preload("res://items/loot_view.gd")
+const STALL := preload("res://art/bazaar.png")
 const Book = preload("res://progression/chronicle.gd")
 const NAMES := ["Экспедиция","Легендарный спуск","Вечная башня","Гонка со временем"]
 const NEXT := Vector2(0,-95)
@@ -188,6 +190,7 @@ func tick(dt: float) -> void:
 		run.lose()
 		return
 	if camp:
+		queue_redraw()
 		hint = ("Запасы защищены" if saved_floor==depth else "Материалы под риском")+"   ·   E у метки"
 		if run.delay>0 or not Input.is_action_just_pressed("interact"):
 			return
@@ -237,24 +240,32 @@ func tick(dt: float) -> void:
 			traps.assign([p])
 	queue_redraw()
 
-func _point(at: Vector2,icon: int,title: String,c: Color) -> void:
-	draw_circle(at,18,INK)
-	draw_arc(at,17,0,TAU,24,c,2)
-	DB.icon(self,icon,at,24)
-	var pos := at+Vector2(-65,-23)
+func _point(at: Vector2,title: String,c: Color) -> void:
+	var pos := at+Vector2(-65,-25)
+	var tick := Art.frame(run.elapsed,run.field.effects.reduced)
+	if at==TRADE:
+		var size := STALL.get_size()/Vector2(7,8)
+		draw_texture_rect_region(STALL,Rect2(at-size/2-Vector2(0,29),size),Rect2(size*Vector2(2,0 if run.field.effects.reduced else int(run.elapsed*6)%8),size))
+		pos.y += 45
+	elif at==CACHE:
+		LootView.coffer(self,at,false,false,run.elapsed,0,run.field.effects.reduced)
+		pos.y -= 10
+	else:
+		var theme := Art.Way.FORWARD if at==NEXT else (Art.Way.HOME if at==EXIT else Art.Way.HIDDEN)
+		Art.way(self,at,theme,tick)
 	draw_string_outline(ThemeDB.fallback_font,pos,title,1,130,11,3,INK)
 	draw_string(ThemeDB.fallback_font,pos,title,1,130,11,c)
 
 func _draw() -> void:
 	if camp:
-		_point(NEXT,DB.ITEMS["shard"].icon,"Дальше",MINT)
-		_point(EXIT,27,"Забрать добычу",GOLD)
+		_point(NEXT,"Дальше",MINT)
+		_point(EXIT,"Забрать добычу",GOLD)
 		if not bought:
-			_point(TRADE,DB.ITEMS.elixir.icon,"Эликсир · 24 зол.",GOLD)
+			_point(TRADE,"Эликсир · 24 зол.",GOLD)
 		if not found:
-			_point(CACHE,28,"Тайник",GOLD)
+			_point(CACHE,"Тайник",GOLD)
 		if passage:
-			_point(PASS,DB.ITEMS.soul.icon,"Тайный ход",Color("d792ff"))
+			_point(PASS,"Тайный ход",Color("d792ff"))
 	elif timer>2.25:
 		for trap in traps:
 			draw_circle(trap,26,Color("ff472532"))

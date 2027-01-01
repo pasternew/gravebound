@@ -1,5 +1,6 @@
 extends Node2D
 
+const Art = preload("res://world/threshold.gd")
 enum Kind { MOON, INVASION, TRADER, METEORS, PORTAL, HUNTER, SIEGE, VAULT }
 const TITLES := ["Кровавая луна","Вторжение нежити","Лавка странника","Звёздный дождь",
 	"Тайный склеп","Жнец миров","Осада убежища","Сокровищница"]
@@ -232,7 +233,10 @@ func _draw() -> void:
 	for v in keys:
 		_glyph(v)
 	if not active or kind==Kind.SIEGE:
-		_glyph(marker)
+		if kind==Kind.PORTAL:
+			Art.way(self,marker,Art.Way.HIDDEN,Art.frame(elapsed,run.field.effects.reduced))
+		else:
+			_glyph(marker)
 	if active and kind==Kind.SIEGE:
 		draw_arc(marker,53,0,TAU,32,tint)
 	for foe in targets:

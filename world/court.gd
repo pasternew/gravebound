@@ -1,5 +1,6 @@
 extends Node2D
 
+const Art = preload("res://world/threshold.gd")
 const EXTENT := Vector2i(1024,640)
 const SHRINES := [Vector2(385,262),Vector2(639,262)]
 const THORNS := [Vector2(330,402),Vector2(694,402),Vector2(512,153)]
@@ -15,6 +16,8 @@ var glow: Texture2D
 var lights: Array[Sprite2D] = []
 var occluders: Array[Sprite2D] = []
 var clock := 0.0
+var ravens: Array[Vector2] = []
+var flights: Array[float] = []
 var near_shrine := false
 const HAVEN := Vector2(1344,180)
 const SEAL := Vector2(512,320)
@@ -257,6 +260,14 @@ func travel(to_haven: bool, expedition := false, forest := false, zone := -1) ->
 		run.begin(forest,zone)
 	else:
 		camera.track(player,EXTENT)
+	ravens.clear()
+	flights.clear()
+	if to_haven:
+		ravens.append(HAVEN+Vector2(-53,-57))
+	elif expedition and (forest or zone<0):
+		ravens.assign([run.START+Vector2(-123,-21),run.START+Vector2(-151,14)])
+	for perch in ravens:
+		flights.append(-1.0)
 	arena.units.clear()
 	for unit in sentries:
 		unit.restore()
@@ -324,6 +335,13 @@ func _light(pos: Vector2, tint: Color, radius: float, intensity: float) -> void:
 
 func _process(dt: float) -> void:
 	landscape.reduced = arena.effects.reduced
+	arch.reduced = landscape.reduced
+	gate.reduced = landscape.reduced
+	sign.reduced = landscape.reduced
+	if arch.nearby or gate.nearby or sign.nearby:
+		arch.key = get_parent().preferences.key_label("interact")
+		gate.key = arch.key
+		sign.key = arch.key
 	clock += dt
 	for i in lights.size():
 		var lamp := lights[i]
@@ -335,6 +353,11 @@ func _process(dt: float) -> void:
 		var behind: bool = rel.y < 0 and rel.y > -[39,82,57,139,139,28][kind]
 		var overlap: bool = absf(rel.x)<([23,24,15,73,73,38][kind])
 		sprite.modulate.a = move_toward(sprite.modulate.a,0.34 if behind and overlap else 1.0,dt*7)
+	for i in flights.size():
+		if flights[i]<0 and player.position.distance_squared_to(ravens[i])<63*63:
+			flights[i] = 0
+		elif flights[i]>=0 and flights[i]<2.5:
+			flights[i] += dt
 	$Air.queue_redraw()
 
 func _physics_process(_dt: float) -> void:
@@ -402,20 +425,19 @@ func _draw() -> void:
 				draw_rect(Rect2(peak,Vector2(1,2)),Color("ffc57a"))
 
 func _on_air_draw() -> void:
-	var offset_x := 2048 if run.stage!=run.Stage.OFF else (1024 if arena.safe else 0)
 	if near_shrine and player.vitals.health < player.vitals.max_health:
 		var at := shrine_at-Vector2(4,89)
 		$Air.draw_string_outline(ThemeDB.fallback_font,at,"E",HORIZONTAL_ALIGNMENT_LEFT,-1,12,4,Color("111020"))
 		$Air.draw_string(ThemeDB.fallback_font,at,"E",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("79ffce") if player.vitals.mana>=25 else Color("ef6658"))
-	for i in 220:
-		var t := clock*(0.35+i%7*0.07)
-		var x := fposmod(i*173+sin(i+t)*10,1024)
-		var y := fposmod(i*i*23-i*7-t*(3+i%9),640)
-		var color := Color("71ffd8") if i%4 else Color("ffc477")
-		color.a = 0.5+0.48*sin(t*3+i)
-		$Air.draw_rect(Rect2(round(x)+offset_x,round(y),1+i%2,1),color)
-	for i in 41:
-		var x := fposmod(i*271+sin(i+clock)*8+clock*9,1024)
-		var y := fposmod(i*139+clock*(12+i%8),640)
-		var pos := Vector2(x+offset_x,y).round()
-		$Air.draw_line(pos,pos+Vector2(3,round(2*cos(i+clock*3))),Color("bc3652"),2)
+	if arena.effects.reduced or landscape.visible:
+		return
+	for i in ravens.size():
+		if flights[i]<2.5:
+			Art.raven($Air,ravens[i],clock+i*0.8,flights[i])
+	if arena.safe:
+		Art.drift($Air,Rect2(1024,0,640,540),Art.Air.LEAF,clock,23,player.position)
+	elif run.stage==run.Stage.OFF:
+		Art.drift($Air,Rect2(Vector2.ZERO,EXTENT),Art.Air.LEAF,clock,38,player.position)
+	else:
+		Art.drift($Air,Rect2(run.ORIGIN,run.SIZE),Art.Air.MOTH if run.forest else Art.Air.SOUL,
+			clock,19 if run.forest else 14,player.position)
