@@ -234,6 +234,125 @@ func move(src: int, dest: int) -> bool:
 	changed.emit()
 	return true
 
+# Balanced rating for the whole outfit. One point corresponds roughly to
+# one percent damage. Normalize flat resources and once-per-set effects.
+const WEIGHTS := {
+	"hp":0.25,"energy":0.14,"mana":0.14,"armor":3.0,"radius":0.1,"luck":0.5,
+	"crit":1.2,"crit_damage":0.25,"leech":3.0,"drain":3.0,"regen":4.0,
+	"magic":0.65,"physical":0.65,"speed":0.65,"barrier":0.22,"berserk":0.4,
+	"chest":10.0,"army":15.0,"raise":12.0,"solar_pulse":18.0,"night_pulse":18.0
+}
+
+static func _rating(values: Dictionary) -> float:
+	var score := 0.0
+	for key in values:
+		score += values[key]*WEIGHTS.get(key,0.5 if key in Forge.STONES else 1.0)
+	return score
+
+func _weapon_rating(w: Resource) -> float:
+	var attack: float = w.damage*(1+w.critical*(w.multiplier-1))/(w.windup+w.active+w.recovery)
+	if hero.career.mastery(w.kind)>=25:
+		attack *= 1.1
+	return attack*(1+0.25*w.penetration)+w.reach*0.03+w.vamp*2+w.rarity+w.targets
+
+func _candidate(index: int, dest: int) -> Dictionary:
+	var id := cells[index]
+	var old := cells[dest]
+	# Net number of backpack cells consumed after merging and refilling stacks.
+	var space := 0
+	if old!=id:
+		space = int(old!="" and bag_index(old)<0)-int(not copies.has(id))
+	var group := Forge.group_for(id) if dest<BAG+10 else ""
+	var best := {"index":index,"dest":dest,"space":space,"group":group,"copy":-1,"score":-INF}
+	if not id:
+		best.score = 0.0
+		if dest>=BAG+10:
+			best.score = _weapon_rating(hero.combat.loadout[0 if dest==BAG+10 else hero.combat.secondary])
+		return best
+	var item: Resource = DB.ITEMS[id]
+	for i in range(-1,stack_size(index)-1):
+		var state: Dictionary = upgrades[index] if i<0 else copies[id][i]
+		var score: float
+		if item.style>=0:
+			var w := Forge.imbue(Arsenal.make(kind_at(index)),item,state)
+			score = _weapon_rating(w)+int(state.enchant>=0)*3
+		else:
+			score = _rating(Forge.bonuses(item,state,false))+item.rarity+state.rise
+		if score>best.score:
+			best.score = score
+			best.copy = i
+	return best
+
+# Dynamic programming over set counts and free space. No interim swaps,
+# stat clamps or signals while scoring possible outfits.
+func _best_plan() -> Array:
+	var groups := Forge.SET_EFFECTS.keys()
+	var initial := [cells.slice(0,BAG).count("")]
+	for group in groups:
+		initial.append(0)
+	var plans := {initial:{"score":0.0,"changes":[]}}
+	for dest in range(BAG,QUICK):
+		var options := [_candidate(dest,dest)]
+		for i in BAG:
+			if cells[i] and accepts(cells[i],dest):
+				options.append(_candidate(i,dest))
+		var next := {}
+		for counts in plans:
+			var plan: Dictionary = plans[counts]
+			for option in options:
+				var key: Array = counts.duplicate()
+				key[0] -= option.space
+				var value: float = plan.score+option.score
+				if option.group:
+					var g := groups.find(option.group)+1
+					key[g] += 1
+					var tier := [2,3,5].find(key[g])
+					if tier>=0:
+						value += _rating(Forge.SET_EFFECTS[option.group][tier])
+				var changes: Array = plan.changes if option.index==dest else plan.changes+[option]
+				if not next.has(key) or value>next[key].score or (value==next[key].score and changes.size()<next[key].changes.size()):
+					next[key] = {"score":value,"changes":changes}
+		plans = next
+	var best := {"score":-INF,"changes":[]}
+	for counts in plans:
+		var plan: Dictionary = plans[counts]
+		if counts[0]>=0 and (plan.score>best.score or (plan.score==best.score and plan.changes.size()<best.changes.size())):
+			best = plan
+	return best.changes
+
+func equip_best() -> int:
+	if hero.combat.phase!=0:
+		return -1
+	var plan := _best_plan()
+	if plan.is_empty():
+		return 0
+	plan.sort_custom(func(a,b): return a.space<b.space)
+	var kinds := equipped_kinds()
+	for step in plan:
+		var src: int = step.index
+		var dest: int = step.dest
+		var id := cells[src]
+		if step.copy>=0:
+			var copy: Dictionary = copies[id][step.copy]
+			copies[id][step.copy] = upgrades[src]
+			upgrades[src] = copy
+		cells[src] = cells[dest]
+		cells[dest] = id
+		var old := upgrades[dest]
+		upgrades[dest] = upgrades[src]
+		upgrades[src] = old
+		_merge(src)
+		_refill(id)
+		if dest>=BAG+10:
+			var style: int = DB.ITEMS[id].style
+			kinds[style] = kind_at(dest)
+			if style>0:
+				hero.combat.secondary = style
+	_rebuild(kinds)
+	hero.combat.field.sound.play(&"block",1.58)
+	changed.emit()
+	return plan[0].dest
+
 func activate(index: int) -> bool:
 	if index<0 or index>=END or not cells[index]:
 		return false

@@ -2,7 +2,8 @@ extends "res://ui/panel.gd"
 
 const DB = preload("res://items/catalog.gd")
 const Forge = preload("res://items/tempering.gd")
-const FIT := Rect2(29,304,180,28)
+const FIT := Rect2(21,304,82,28)
+const BEST := Rect2(105,304,113,28)
 const PREVIOUS := Rect2(492,54,23,23)
 const NEXT := Rect2(595,54,23,23)
 var order: Array = []
@@ -156,6 +157,18 @@ func dismantle() -> void:
 func can_break() -> bool:
 	return selected<bag.BAG and bag.cells[selected]!="" and DB.ITEMS[bag.cells[selected]].slot>=0
 
+func equip_best() -> void:
+	source = -1
+	dragged = false
+	confirm = -1
+	var result: int = bag.equip_best()
+	if result>=bag.BAG:
+		selected = result
+		message = "Снаряжение обновлено"
+	else:
+		message = "Уже надето лучшее" if result==0 else "Завершите атаку"
+	queue_redraw()
+
 func handle(event: InputEvent) -> void:
 	if fitting.visible:
 		fitting.handle(event)
@@ -188,6 +201,7 @@ func handle(event: InputEvent) -> void:
 		queue_redraw()
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
+			KEY_G: equip_best()
 			KEY_Q: _cycle(-1)
 			KEY_L: filter_region()
 			KEY_E: _cycle(1)
@@ -223,6 +237,8 @@ func handle(event: InputEvent) -> void:
 			filter_region()
 		elif FIT.has_point(cursor):
 			open_fitting()
+		elif BEST.has_point(cursor):
+			equip_best()
 		elif PREVIOUS.has_point(cursor) or NEXT.has_point(cursor):
 			_cycle(-1 if PREVIOUS.has_point(cursor) else 1)
 		elif USE.has_point(cursor) and bag.cells[selected]:
@@ -286,7 +302,7 @@ func _draw() -> void:
 	frame(Rect2(227,43,255,296))
 	frame(Rect2(485,43,140,296))
 	label("СНАРЯЖЕНИЕ",20,32,12,GOLD)
-	button("B   Кузница",SMITH,SMITH.has_point(cursor))
+	button(shortcut("B")+"   Кузница",SMITH,SMITH.has_point(cursor))
 	button(DB.REGIONS[region]+" ›",REGION,REGION.has_point(cursor) or region!=0)
 	DB.icon(self,27,Vector2(341,26),22)
 	label(str(bag.gold),355,31,12,GOLD)
@@ -310,7 +326,8 @@ func _draw() -> void:
 		label(stats[j][0],70,212+j*16,11,DIM)
 		label(str(stats[j][1]).trim_suffix(".0"),137,212+j*16,11,CREAM,30,HORIZONTAL_ALIGNMENT_RIGHT)
 	middle("Быстрые слоты",355,274,11,GOLD)
-	button("V   Примерка",FIT,FIT.has_point(cursor))
+	button(shortcut("V")+" Примерка",FIT,FIT.has_point(cursor))
+	button("Надеть лучшее",BEST,BEST.has_point(cursor))
 	for i in rects.size():
 		var rect := rects[i]
 		if not rect.has_area():
@@ -343,7 +360,7 @@ func _draw() -> void:
 		elif i>=bag.BAG and i<bag.QUICK:
 			DB.icon(self,GHOSTS[i-bag.BAG],rect.get_center(),26,Color(0.85,0.77,0.93,0.28))
 		if i>=bag.QUICK:
-			label(str(i-bag.QUICK+3),rect.position.x+3,rect.position.y+11,10,GOLD)
+			label(shortcut("bag_3" if i==bag.QUICK else str(i-bag.QUICK+3)),rect.position.x+3,rect.position.y+11,10,GOLD)
 		if dragged and source>=0 and source<bag.BAG and i>=bag.BAG and bag.cells[source]:
 			var target: int = DB.ITEMS[bag.cells[source]].slot
 			if (i>=bag.QUICK and target==-1) or i==bag.BAG+target:
@@ -355,10 +372,12 @@ func _draw() -> void:
 	details(at)
 	if hover>=0 and bag.is_gear(hover) and not dragged and confirm<0:
 		compare(hover)
-	if message:
-		middle(message,555,328,10,RED,130)
+	if BEST.has_point(cursor) and not message:
+		middle(shortcut("G")+" · Весь рюкзак",555,328,10,GOLD,130)
+	elif message:
+		middle(message,555,328,10,JADE if message in ["Снаряжение обновлено","Уже надето лучшее"] else RED,130)
 	elif bag.stack_size(at)>1:
-		middle("Q / E   Смена копии",555,328,10,DIM,130)
+		middle(shortcut("Q")+" / "+shortcut("E")+"   Смена копии",555,328,10,DIM,130)
 	if dragged and source>=0 and bag.cells[source]:
 		DB.icon(self,DB.ITEMS[bag.cells[source]].icon,cursor)
 
@@ -413,7 +432,7 @@ func details(at: int) -> void:
 			button("Подтвердить" if confirm==at else "Разобрать +%d"%(rank+1),BREAK,BREAK.has_point(cursor) or confirm==at)
 	elif item.slot==-1:
 		button("Выпить",USE,USE.has_point(cursor))
-		middle("3–6   ·   Назначить",555,301,11,GOLD,128)
+		middle(shortcut("bag_3")+"–"+shortcut("6")+"   ·   Назначить",555,301,11,GOLD,128)
 	else:
 		middle("В запасе   %d"%bag.total(item.id),555,211,12,GOLD,128)
 		middle("Под риском   %d"%bag.unsecured.get(item.id,0),555,230,11,DIM,128)
