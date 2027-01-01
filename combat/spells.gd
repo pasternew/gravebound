@@ -2,7 +2,7 @@ extends Node2D
 
 const Strike = preload("res://combat/strike.gd")
 const Box = preload("res://combat/hurtbox.gd")
-const HORDE := preload("res://art/horde.png")
+const SummonView := preload("res://combat/summon_view.gd")
 const ELEMENTS := ["fire","ice","lightning","dark","blood","light","earth","wind","poison","void"]
 const SCHOOLS := ["Пламя","Иней","Гроза","Некромантия","Кровь","Защита","Земля","Ветер","Призыв","Пустота"]
 const SIGNS := ["Поджигает","Копит холод","Цепной разряд","Проклинает","Крадёт здоровье","Карает нежить","Оглушает","Отбрасывает","Отравляет","Ослабляет"]
@@ -48,6 +48,7 @@ var field: Node
 var cooldowns := PackedFloat32Array()
 var tasks: Array[Dictionary] = []
 var allies: Array[Dictionary] = []
+var departures: Array[Dictionary] = []
 var clock := 0.0
 var cast_pose := 0.0
 var buffered := -1
@@ -62,6 +63,7 @@ func setup(actor: Node) -> void:
 func clear() -> void:
 	tasks.clear()
 	allies.clear()
+	departures.clear()
 	cast_pose = 0
 	buffered = -1
 	queue_redraw()
@@ -186,16 +188,26 @@ func deliver(t: Dictionary) -> void:
 func summon(point: Vector2, amount: int, id := 18, shots := 0) -> void:
 	for i in mini(9-allies.size(),amount+ (3 if hero.bonus("army") and not shots else 0)):
 		var pos := point+Vector2.from_angle(i*2.4)*14
-		allies.append({"pos":pos,"life":9.0,"delay":0.2,"id":id,"shots":shots,"turret":shots>0,"walk":false,"left":false})
-		field.effects.burst(pos,Color("65dfce"),6)
+		allies.append({"pos":pos,"life":9.0,"delay":0.2,"id":id,"shots":shots,"turret":shots>0,
+			"walk":false,"left":false,"offset":allies.size()*3,"aimed":false})
+		field.effects.burst(pos,Color(Box.TINT[ELEMENTS[id/6]]),3)
 	queue_redraw()
 
 func ally_tick(dt: float) -> void:
+	for j in range(departures.size()-1,-1,-1):
+		var echo := departures[j]
+		echo.age += dt
+		if echo.age>=SummonView.FADE or field.effects.reduced:
+			departures.remove_at(j)
 	for j in range(allies.size()-1,-1,-1):
 		var a := allies[j]
 		a.life -= dt
 		a.delay -= dt
 		if a.life<=0:
+			if not field.effects.reduced:
+				# Finish the last muzzle flash after releasing the gameplay slot.
+				var age := minf(0,0.8-a.delay-SummonView.RECOVER)
+				departures.append({"id":a.id,"pos":a.pos,"left":a.left,"age":age})
 			allies.remove_at(j)
 			continue
 		var best: Node2D
@@ -206,8 +218,10 @@ func ally_tick(dt: float) -> void:
 				best = enemy
 				range_left = dist
 		a.walk = false
+		a.aimed = best!=null
 		if not best:
 			if not a.turret and a.pos.distance_to(hero.position)>36:
+				a.left = hero.position.x<a.pos.x
 				a.pos = a.pos.move_toward(hero.position,dt*94)
 				a.walk = true
 			continue
@@ -238,7 +252,7 @@ func tick(dt: float) -> void:
 			cooldowns[id] = maxf(0,cooldowns[id]-dt)
 	if field.safe:
 		return
-	if not tasks.is_empty() or not allies.is_empty():
+	if not tasks.is_empty() or not allies.is_empty() or not departures.is_empty():
 		for i in range(tasks.size()-1,-1,-1):
 			var t := tasks[i]
 			t.wait -= dt
@@ -274,19 +288,8 @@ func _draw() -> void:
 			for j in 4:
 				var a := j*PI/2
 				draw_arc(t.pos,r-2,a-0.74*fraction,a+0.74*fraction,12,Color(tint,0.78),2)
+	for echo in departures:
+		var duration := SummonView.RECOVER if echo.age<0 else SummonView.FADE
+		SummonView.paint(self,echo,32+floori(8*echo.age/duration),hero.position)
 	for a in allies:
-		var p: Vector2 = a.pos.round()
-		var tint := Color(Box.TINT[ELEMENTS[a.id/6]])
-		draw_arc(p,10,0,TAU,16,Color("62ffce"))
-		if a.turret:
-			p.y -= roundf(18+sin(clock*6)*3)
-			draw_colored_polygon([p+Vector2.UP*13,p+Vector2.RIGHT*6,p+Vector2.DOWN*9,p+Vector2.LEFT*6],tint)
-			draw_line(p+Vector2.UP*11,p+Vector2.LEFT*5,Color.WHITE,2)
-			draw_arc(p,12,clock,clock+PI,12,tint)
-		else:
-			var frame := (8 if a.walk else 0)+int(clock*10)%8
-			if a.delay>0.54:
-				frame = 24+clampi(int((0.8-a.delay)*31),0,7)
-			draw_set_transform(p,0,Vector2(-1 if a.left else 1,1))
-			draw_texture_rect_region(HORDE,Rect2(-48,-80,96,96),Rect2((frame%24)*96,frame/24*96,96,96),Color("7dffdf"))
-			draw_set_transform(Vector2.ZERO)
+		SummonView.paint(self,a,SummonView.frame(a,field.effects.reduced),hero.position)
